@@ -112,6 +112,11 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .hero{position:relative;width:100%;aspect-ratio:16/9;background:var(--s2);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .drlink{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 8px;color:var(--ac);font-size:14px;font-weight:500;text-decoration:none;border-radius:18px}
+.vlinks{display:flex;gap:4px;flex-wrap:wrap}
+#fs{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column}
+#fs .vid{flex:1;height:auto;min-height:0}
+#fs .fsbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:flex-start;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;z-index:2;pointer-events:none}
+#fs .fsbar .ib{pointer-events:auto;background:rgba(0,0,0,.55);color:#fff;border-radius:50%}
 .drlink:active{background:var(--hv,rgba(168,199,250,.12))}
 .hero iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .hero .play{position:relative;width:72px;height:72px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center}
@@ -185,7 +190,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.15';
+const APP_V = '2026-12-12.16';
 
 /* ================= Icônes ================= */
 const P = {
@@ -196,6 +201,7 @@ const P = {
   hist:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', folder:'<path d="M3 7h6l2 2h10v10H3z"/>', link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   drag:'<path d="M5 9h14M5 15h14"/>', check:'<path d="M5 12l5 5 9-10"/>', spark:'<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  full:'<path d="M4 9V4h5"/><path d="M15 4h5v5"/><path d="M20 15v5h-5"/><path d="M9 20H4v-5"/>',
   open:'<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', note:'<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
   flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 1.5 1 2 2 2 3 0-2 .5-4 1-6z"/>', target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
@@ -478,6 +484,9 @@ function ensureShared(id) {
 function vidFail(v) {
   const id = v.dataset.vid;
   if (!v.dataset.retry && (sharing.has(id) || !SHARED.has(id))) { v.dataset.failed = '1'; if (!sharing.has(id)) { SHARED.delete(id); ensureShared(id); } return; }
+  // Partage tout juste fait : Google met parfois quelques secondes à l'appliquer.
+  const n = +(v.dataset.tries || 0);
+  if (n < 2) { v.dataset.tries = n + 1; setTimeout(() => { if (v.isConnected) { v.src = rawUrl(id, Date.now()); v.load(); } }, 2500 + n * 3000); return; }
   const f = document.createElement('iframe');
   f.className = v.className; f.setAttribute('style', v.getAttribute('style') || ''); f.dataset.vid = id; f.src = previewUrl(id);
   f.setAttribute('allow', 'autoplay; fullscreen'); f.setAttribute('allowfullscreen', '');
@@ -487,7 +496,8 @@ function vidFrame(id, cls, style) {
   ensureShared(id);
   return `<video class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${rawUrl(id)}" poster="${thumbUrl(id)}" controls playsinline preload="metadata" onerror="vidFail(this)"></video>`;
 }
-const driveLink = id => `<a class="drlink" href="${driveUrl(id)}" target="_blank" rel="noopener">${ic('open', 18)}Ouvrir dans Drive</a>`;
+const driveLink = id => `<div class="vlinks"><button class="drlink" data-act="fullVid" data-id="${esc(id)}" style="background:none;border:0">${ic('full', 18)}Plein écran</button>` + driveLink0(id) + '</div>';
+const driveLink0 = id => `<a class="drlink" href="${driveUrl(id)}" target="_blank" rel="noopener">${ic('open', 18)}Ouvrir dans Drive</a>`;
 const thumbHtml = (fileId, cls = 'thumb', size = 16) => fileId ? `<span class="${cls}"><img src="${thumbUrl(fileId)}" alt="" loading="lazy" onerror="this.remove()">${PLAY(size)}</span>` : '';
 const ARMES = [['poings', 'Poings'], ['pieds-poings', 'Pieds-poings'], ['mma', 'Spécifique MMA']];
 const disciplinesOf = t => t.armes === 'poings' ? 'Boxe anglaise, Kick, Striking MMA' : t.armes === 'pieds-poings' ? 'Kick, Striking MMA' : t.armes === 'mma' ? 'Striking MMA' : '';
@@ -1398,6 +1408,18 @@ const ACT = {
   pickFile(el) { const fn = SHEET.onPickFile; fn(el.dataset.id); },
   pmToggle(el) { const pm = SHEET.pm; const id = el.dataset.id; pm.sel.has(id) ? pm.sel.delete(id) : pm.sel.add(id); haptic(); $('#pml').innerHTML = pm.draw(); },
   pmDone() { const pm = SHEET.pm; pm.onDone([...pm.sel]); },
+  fullVid(el) {
+    const id = el.dataset.id; const cur = [...document.querySelectorAll(`[data-vid="${id}"]`)].pop();
+    if (cur && cur.tagName === 'VIDEO' && cur.webkitEnterFullscreen && cur.readyState > 0) { cur.webkitEnterFullscreen(); cur.play().catch(() => {}); return; }
+    if (cur && cur.tagName === 'VIDEO' && cur.requestFullscreen && cur.readyState > 0) { cur.requestFullscreen().catch(() => {}); return; }
+    if (cur && cur.tagName === 'VIDEO') cur.pause();
+    const t = cur && cur.tagName === 'VIDEO' ? cur.currentTime : 0;
+    const d = document.createElement('div'); d.id = 'fs';
+    d.innerHTML = `<div class="fsbar"><button class="ib" data-act="closeFull" aria-label="Fermer">${ic('close')}</button></div>` + (cur && cur.tagName === 'IFRAME' ? `<iframe class="vid" data-vid="${esc(id)}" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>` : vidFrame(id, 'vid'));
+    document.body.appendChild(d);
+    const v = d.querySelector('video'); if (v && t) v.currentTime = t;
+  },
+  closeFull() { const d = $('#fs'); if (d) { const v = d.querySelector('video'); if (v) v.pause(); d.remove(); } },
   playHero(el) { const hero = $('#hero'); if (!hero) return; hero.querySelector('.play').remove(); const img = hero.querySelector('img'); if (img) img.remove(); hero.insertAdjacentHTML('beforeend', vidFrame(el.dataset.file)); },
   // Semaine / séance
   newTech(el) {
