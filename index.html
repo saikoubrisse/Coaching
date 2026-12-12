@@ -167,7 +167,9 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
 .toast button{color:var(--ac);font-weight:500;padding:12px 8px;filter:invert(0)}
 @media (prefers-color-scheme: dark){.toast button{color:#0B57D0}}
-.vid{width:100%;aspect-ratio:16/9;background:#000;border:0;display:block}
+.vid{width:100%;height:min(52vh,460px);background:#000;border:0;display:block}
+.sheet.full{height:92vh}
+.sheet.drag{transition:none}
 .status{display:flex;align-items:center;gap:8px;font-size:14px}
 .dot{width:8px;height:8px;border-radius:999px;background:var(--mu)}
 .dot.ok{background:var(--ok)}
@@ -183,7 +185,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.11';
+const APP_V = '2026-12-12.12';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1105,8 +1107,33 @@ function openSheet(o) {
   closeSheet(true);
   layer.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${o.cls || ''}" role="dialog" aria-modal="true"><div class="grab"></div>${o.title ? `<div class="sh"><h4>${title}</h4><button class="ib" data-act="closeSheet" aria-label="Fermer">${ic('close')}</button></div>` : ''}<div class="sb">${o.body}</div>${o.foot ? `<div class="sf">${o.foot}</div>` : ''}</div>`;
   SHEET = o; requestAnimationFrame(() => { $('.scrim').classList.add('show'); $('.sheet').classList.add('show'); });
+  dragToClose(layer.querySelector('.sheet'));
   const f = layer.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 280);
   if (o.onOpen) o.onOpen(layer);
+}
+// Glisser la feuille vers le bas pour la fermer (depuis l'en-tête, ou depuis le contenu quand il est en haut).
+function dragToClose(sh) {
+  if (!sh) return;
+  let y0 = 0, t0 = 0, dy = 0, on = false, ok = false;
+  sh.addEventListener('touchstart', e => {
+    const sb = sh.querySelector('.sb'); const inBody = sb && sb.contains(e.target);
+    ok = !e.target.closest('input,textarea,.sf') && (!inBody || sb.scrollTop <= 0);
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; on = false;
+  }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (!ok) return;
+    dy = e.touches[0].clientY - y0;
+    if (!on && dy > 8) { on = true; sh.classList.add('drag'); }
+    if (!on) { if (dy < -4) ok = false; return; }
+    e.preventDefault();
+    sh.style.transform = `translateY(${Math.max(0, dy - 8)}px)`;
+  }, { passive: false });
+  sh.addEventListener('touchend', () => {
+    if (!on) return; on = false; sh.classList.remove('drag');
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+    if (dy > 120 || (fast && dy > 40)) { sh.style.transform = 'translateY(100%)'; ACT.closeSheet(); }
+    else sh.style.transform = '';
+  });
 }
 function closeSheet(now) {
   const layer = $('#layer'); if (!layer.innerHTML) return; SHEET = null;
@@ -1273,7 +1300,7 @@ function classifyForm(fileId, st) {
   };
   const order = inboxOrder(); const pos = order.findIndex(x => x.id === fileId); S.revIdx = pos;
   const old = srcOf(f).path; const oldTxt = old.length && JSON.stringify(old) !== JSON.stringify([INBOX]) ? old.join(' › ') : '';
-  openSheet({ title: `Classer la vidéo<span class="small mu" style="margin-left:10px;font-weight:400">${pos + 1} / ${order.length}</span>`, rawTitle: true, swap: !!(SHEET && SHEET.cf),
+  openSheet({ cls: 'full', title: `Classer la vidéo<span class="small mu" style="margin-left:10px;font-weight:400">${pos + 1} / ${order.length}</span>`, rawTitle: true, swap: !!(SHEET && SHEET.cf),
     body: `${vidFrame(fileId, 'vid', 'border-radius:0')}<div style="padding:4px 16px 0">${driveLink(fileId)}</div><div class="small mu" style="padding:12px 24px 0">${esc(AUTO.base(srcOf(f).name))}${oldTxt ? ' · ' + esc(oldTxt) : ''}</div><div id="cfBody" style="padding-top:8px">${draw()}</div>`,
     foot: `<button class="btn ghost" data-act="cfDel" style="color:var(--err)">Supprimer</button><button class="btn ghost" data-act="cfSkip" style="margin-right:auto">Passer</button><button class="btn" data-act="cfOk">Classer</button>`, cf: { st, draw, fileId } });
 }
