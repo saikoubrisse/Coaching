@@ -167,7 +167,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
 .toast button{color:var(--ac);font-weight:500;padding:12px 8px;filter:invert(0)}
 @media (prefers-color-scheme: dark){.toast button{color:#0B57D0}}
-.vid{width:100%;height:min(52vh,460px);background:#000;border:0;display:block}
+.vid{width:100%;height:min(52vh,460px);background:#000;border:0;display:block;object-fit:contain}
 .sheet.full{height:92vh}
 .sheet.drag{transition:none}
 .status{display:flex;align-items:center;gap:8px;font-size:14px}
@@ -185,7 +185,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.14';
+const APP_V = '2026-12-12.15';
 
 /* ================= Icônes ================= */
 const P = {
@@ -460,6 +460,7 @@ const techPath = t => { if (!t) return ''; const d = domOf(t.domainId), i = get(
 const firstFile = tid => { const v = techVariants(tid).find(x => x.fileId); return v ? v.fileId : null; };
 const thumbUrl = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w640`;
 const previewUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`;
+const rawUrl = (id, r) => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download${r ? '&r=' + r : ''}`;
 const driveUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 // Une vidéo doit être partagée « toute personne disposant du lien » pour se lire dans l'appli installée.
 const SHARED = new Set(JSON.parse(localStorage.getItem('ac-shared') || '[]'));
@@ -470,11 +471,21 @@ function ensureShared(id) {
   api('share', { ids: [id] }, 60000).then(() => {
     SHARED.add(id); localStorage.setItem('ac-shared', JSON.stringify([...SHARED]));
     document.querySelectorAll(`iframe[data-vid="${id}"]`).forEach(f => { f.src = previewUrl(id); });
+    document.querySelectorAll(`video[data-vid="${id}"]`).forEach(v => { if (v.dataset.failed) { v.dataset.failed = ''; v.dataset.retry = '1'; v.src = rawUrl(id, Date.now()); v.load(); } });
   }).catch(() => {}).finally(() => sharing.delete(id));
+}
+// Lecteur natif de l'iPhone (lumineux, plein écran) ; si Google refuse le fichier, lecteur Drive à la place.
+function vidFail(v) {
+  const id = v.dataset.vid;
+  if (!v.dataset.retry && (sharing.has(id) || !SHARED.has(id))) { v.dataset.failed = '1'; if (!sharing.has(id)) { SHARED.delete(id); ensureShared(id); } return; }
+  const f = document.createElement('iframe');
+  f.className = v.className; f.setAttribute('style', v.getAttribute('style') || ''); f.dataset.vid = id; f.src = previewUrl(id);
+  f.setAttribute('allow', 'autoplay; fullscreen'); f.setAttribute('allowfullscreen', '');
+  v.replaceWith(f);
 }
 function vidFrame(id, cls, style) {
   ensureShared(id);
-  return `<iframe${cls ? ` class="${cls}"` : ''}${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+  return `<video class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${rawUrl(id)}" poster="${thumbUrl(id)}" controls playsinline preload="metadata" onerror="vidFail(this)"></video>`;
 }
 const driveLink = id => `<a class="drlink" href="${driveUrl(id)}" target="_blank" rel="noopener">${ic('open', 18)}Ouvrir dans Drive</a>`;
 const thumbHtml = (fileId, cls = 'thumb', size = 16) => fileId ? `<span class="${cls}"><img src="${thumbUrl(fileId)}" alt="" loading="lazy" onerror="this.remove()">${PLAY(size)}</span>` : '';
@@ -1619,7 +1630,11 @@ if (CONN.url) {
   loadServer(true);
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-setInterval(async () => { try { const r = await fetch('index.html?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/const APP_V = '([^']+)'/); if (m && m[1] !== APP_V && !SHEET) location.reload(); } catch (e) {} }, 5 * 60 * 1000);
+// Nouvelle version : vérifiée au retour dans l'appli et toutes les 5 minutes.
+async function checkUpdate() { try { const r = await fetch('index.html?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/const APP_V = '([^']+)'/); if (m && m[1] !== APP_V && !SHEET) location.reload(); } catch (e) {} }
+setInterval(checkUpdate, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+setTimeout(checkUpdate, 3000);
 </script>
 </body>
 </html>
