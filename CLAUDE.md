@@ -10,6 +10,7 @@ Appli web (PWA) de Saïkou, coach de MMA, pour préparer ses cours : banque de t
 - Il veut que Claude prenne des initiatives et le guide (« tu as parfois plus la vision que moi ») : décider et recommander plutôt que lui faire choisir. Son niveau d'exigence : « super pro ».
 - Pas de fin de message en « dis-moi si… » sauf décision vraiment nécessaire de sa part.
 - Propositions de design : de vraies mises en page différentes, pas le même écran recoloré.
+- Quand il demande d'autres propositions (logo, design) : chaque nouvelle série explore des idées qui n'ont rien à voir avec les précédentes, pour qu'il puisse juste dire « on garde cette tendance » ou « autre chose ». Pistes de logo : https://claude.ai/artifact/NBUx3qnyuwDeKyHTMAWgzr (en réserve : l'ardoise de la série 3).
 
 ## Règles produit
 
