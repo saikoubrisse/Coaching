@@ -19,6 +19,8 @@ Appli web (PWA) de Saïkou, coach de MMA, pour préparer ses cours : banque de t
 - La mise en page ne doit jamais sauter.
 - Navigation : trois onglets, Semaine, Banque, Historique. « À classer » est un onglet de la Banque.
 - Arbre des techniques : Domaine › Intention › Type › Technique. Domaines : Striking MMA, Lutte MMA, Grappling MMA (ground and pound et scramble compris), Shootboxing. Intentions : Attaque, Défense, Contre, Principes (théorie et séquences de combat, avec ses propres types). Types de départ choisis par Claude (`TREE` dans `index.html`), il les modifiera. Grappling : chaque variante a une Position (Debout, Garde, 100 kg, Tortue…) et un Côté (Au-dessus / En dessous), avec un écran par position. Le 4e niveau est le nom de la technique (ex. Anaconda choke) ; les vidéos dedans sont des variantes. Même nom de technique dans plusieurs intentions = page « Famille » automatique.
+- Noms de techniques : toujours « Triangle » (jamais Sankaku-jime) et « Bras-tête » (jamais Kata-gatame).
+- Ses vidéos ont 2 ans : il revoit et reclasse tout lui-même. Rien n'est classé à sa place ; l'appli propose (formulaire pré-rempli), il valide, corrige ou supprime, vidéo par vidéo (revue enchaînée : Supprimer / Passer / Classer).
 - Une vidéo qui sert à deux endroits est rangée une seule fois dans le Drive et affichée ailleurs avec « Aussi dans » (c'est ce qu'il faisait avec des alias Mac).
 - Technique ≠ exercice : la technique est le geste ; l'exercice la met en application. Échauffements et thèmes : écrits, sans vidéo, reliés ou non (échauffement → techniques, thème → exercices).
 - Liens entre techniques : Défense, Contre, Plan B, visibles des deux côtés.
@@ -37,7 +39,7 @@ Appli web (PWA) de Saïkou, coach de MMA, pour préparer ses cours : banque de t
 - `APP_V` : à changer à chaque mise en ligne (les téléphones se rechargent quand il change). Remplacement de texte exact, jamais de `sed` à base de regex.
 - `Code.gs` : serveur Apps Script autonome (script.google.com). Dossier Drive « Coaching », fichier `donnees-coaching.json`, clé dans les propriétés du script. Actions `load` (données + liste des vidéos avec leur chemin) et `save` (données + vidéos à ranger). Les vidéos rangées sont partagées « toute personne disposant du lien » pour être lues dans l'appli.
 - Drive en miroir : l'appli envoie les déplacements et les mises à la corbeille (`pendingMoves`, `D.trashQ`) ; une vidéo déplacée à la main dans le Drive est reprise au chargement suivant (`applyDriveFiles`). À chaque chargement, le serveur supprime les fichiers système du Mac et les dossiers vides. Les vidéos non classées vont dans « À classer » (`D.parked`, ancien chemin gardé dans `D.hints`).
-- Classement automatique : `AUTO.guess` devine la place d'une vidéo d'après son nom et son ancien dossier (écran `#/banque/auto`, et pré-remplissage du formulaire Classer). Tester avec la vraie liste de fichiers avant de changer les règles.
+- Propositions : `AUTO.guess` devine la place d'une vidéo d'après son nom et son ancien dossier ; sert seulement à pré-remplir le formulaire Classer. L'écran `#/banque/auto` (« Nettoyer le Drive ») regroupe tout dans « À classer » et met doublons et raccourcis Mac à la corbeille, sans rien classer. Tester avec la vraie liste de fichiers avant de changer les règles.
 - `Code.gs` répond `v: 2` ; l'appli n'envoie corbeille et « À classer » qu'à un serveur v2 (un ancien serveur renommerait les fichiers).
 - Vérifier la syntaxe avant chaque push (extraire le script, `node --check`) et tester les parcours dans Playwright.
 

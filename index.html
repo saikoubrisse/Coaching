@@ -181,7 +181,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.3';
+const APP_V = '2026-12-12.4';
 
 /* ================= Icônes ================= */
 const P = {
@@ -236,7 +236,7 @@ const AUTO = (() => {
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const SUBS = [
     ['Juji-gatame inversé', /reverse (juji(.?gatame)?|armbar)/], ['Anaconda choke', /anaconda( choke)?/], ["D'arce choke", /d.?arce( choke)?|darce( choke)?/], ['Guillotine', /guillotine/],
-    ['Kata-gatame', /[kg]ata.?gatame/], ['Kimura', /kimura/], ['Omoplata', /omoplata/], ['Sankaku-jime', /sankaku(.?jime)?|triangle(?! armlock)/],
+    ['Bras-tête', /[kg]ata.?gatame|bras.?tete|arm.?triangle/], ['Kimura', /kimura/], ['Omoplata', /omoplata/], ['Triangle', /sankaku(.?jime)?|triangle(?! armlock)/],
     ['Juji-gatame', /juji(.?gatame)?|armbar|triangle armlock|cle de bras/], ['Americana', /americana/], ['Ezequiel', /ezequiel/], ['Bulldog choke', /bulldog( choke)?/],
     ['Hadaka-jime', /hadaka(.?jime)?|rear naked( choke)?|rnc/], ['North-south choke', /(nord.?sud|north.?south)( choke)?/], ['Von Flue choke', /von flue( choke)?/],
     ['Clé de cervicales', /cle de cervicale?s?|cle de nuque|compression nuque|neck crank|cervical|nuque/], ['Kneebar', /kneebar|cle de genou/], ['Clé de cheville', /cle de cheville|cheville|leg lock/],
@@ -857,9 +857,10 @@ function vBank(tab, path) {
     if (!CONN.url) h += `<div class="empty">${ic('cloud', 40)}<span>Drive non connecté</span><a class="btn tonal" href="#/reglages">Connecter le Drive</a></div>`;
     else if (!S.inbox.length) h += `<div class="empty">${S.syncing ? '<span class="spin"></span>' : ''}Tout est classé<button class="btn ghost" data-act="refreshDrive">${ic('refresh', 20)}Actualiser</button></div>`;
     else {
-      const groups = {}; S.inbox.forEach(f => { const g = f.path.join(' › ') || 'Dossier principal'; (groups[g] = groups[g] || []).push(f); });
-      h += `<div style="display:flex;align-items:center;gap:8px;padding:12px 8px 0 16px"><button class="btn tonal" data-act="autoOpen" style="height:40px">${ic('check', 18)}Rangement automatique</button><span style="flex:1"></span><button class="ib" data-act="refreshDrive" aria-label="Actualiser">${ic('refresh', 22)}</button></div>`;
-      Object.keys(groups).sort().forEach(g => {
+      const groups = inboxGroups();
+      const dirty = S.inbox.some(f => JSON.stringify(f.path) !== JSON.stringify([INBOX]) && !D.parked[f.id]) || (S.others || []).some(AUTO.isAlias);
+      h += `<div style="display:flex;align-items:center;gap:8px;padding:12px 8px 0 16px">${dirty ? `<button class="btn tonal" data-act="autoOpen" style="height:40px">${ic('refresh', 18)}Nettoyer le Drive</button>` : `<button class="btn tonal" data-act="classify" data-id="${esc(inboxOrder()[0].id)}" style="height:40px">${ic('video', 18)}Tout passer en revue</button>`}<span style="flex:1"></span><button class="ib" data-act="refreshDrive" aria-label="Actualiser">${ic('refresh', 22)}</button></div>`;
+      Object.keys(groups).forEach(g => {
         h += `<div class="sec" style="padding-top:8px"><h3>${esc(g)}</h3><span class="small mu">${groups[g].length}</span></div><div class="list">${groups[g].map(f => `<button class="row" data-act="classify" data-id="${esc(f.id)}">${thumbHtml(f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(f.name)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`).join('')}</div>`;
       });
     }
@@ -1001,9 +1002,16 @@ function vSettings() {
 /* ================= Feuilles (bottom sheets) ================= */
 let SHEET = null;
 function openSheet(o) {
-  closeSheet(true);
   const layer = $('#layer');
-  layer.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${o.cls || ''}" role="dialog" aria-modal="true"><div class="grab"></div>${o.title ? `<div class="sh"><h4>${esc(o.title)}</h4><button class="ib" data-act="closeSheet" aria-label="Fermer">${ic('close')}</button></div>` : ''}<div class="sb">${o.body}</div>${o.foot ? `<div class="sf">${o.foot}</div>` : ''}</div>`;
+  const title = o.rawTitle ? o.title : esc(o.title);
+  // Revue enchaînée : on remplace le contenu sans refermer la feuille.
+  const cur = layer.querySelector('.sheet.show');
+  if (o.swap && cur) {
+    cur.innerHTML = `<div class="grab"></div>${o.title ? `<div class="sh"><h4>${title}</h4><button class="ib" data-act="closeSheet" aria-label="Fermer">${ic('close')}</button></div>` : ''}<div class="sb">${o.body}</div>${o.foot ? `<div class="sf">${o.foot}</div>` : ''}`;
+    SHEET = o; return;
+  }
+  closeSheet(true);
+  layer.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${o.cls || ''}" role="dialog" aria-modal="true"><div class="grab"></div>${o.title ? `<div class="sh"><h4>${title}</h4><button class="ib" data-act="closeSheet" aria-label="Fermer">${ic('close')}</button></div>` : ''}<div class="sb">${o.body}</div>${o.foot ? `<div class="sf">${o.foot}</div>` : ''}</div>`;
   SHEET = o; requestAnimationFrame(() => { $('.scrim').classList.add('show'); $('.sheet').classList.add('show'); });
   const f = layer.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 280);
   if (o.onOpen) o.onOpen(layer);
@@ -1109,6 +1117,20 @@ function pickInboxFile(onPick, onCancel) {
 }
 // Classer une vidéo
 const srcOf = f => D.hints[f.id] ? Object.assign({}, f, D.hints[f.id]) : f;
+// Vidéos à classer, regroupées par ancien dossier (les nouvelles d'abord), dans l'ordre de la revue.
+function inboxGroups() {
+  const groups = {}; S.inbox.forEach(f => { const p = srcOf(f).path; const g = JSON.stringify(p) === JSON.stringify([INBOX]) || !p.length ? 'Nouvelles' : p.join(' › '); (groups[g] = groups[g] || []).push(f); });
+  const keys = Object.keys(groups).sort((a, b) => (a === 'Nouvelles' ? -1 : b === 'Nouvelles' ? 1 : a.localeCompare(b, 'fr')));
+  const out = {}; keys.forEach(k => { out[k] = groups[k].sort((a, b) => a.name.localeCompare(b.name, 'fr')); }); return out;
+}
+const inboxOrder = () => [].concat(...Object.values(inboxGroups()));
+// Après avoir classé, supprimé ou passé une vidéo : la suivante s'ouvre directement.
+function nextInbox(afterId, skipped) {
+  render(); const L0 = inboxOrder(); if (!L0.length) { closeSheet(); toast('Tout est classé'); return; }
+  let i = skipped ? L0.findIndex(f => f.id === afterId) + 1 : (S.revIdx || 0);
+  if (i < 0 || i >= L0.length) i = 0;
+  classifyForm(L0[i].id);
+}
 // Transforme une proposition (des noms) en identifiants de l'appli. Ne crée rien.
 function resolveGuess(g) {
   const out = { d: null, i: null, y: null, t: '', newT: '', p: '', s: g.side || '' };
@@ -1148,7 +1170,11 @@ function classifyForm(fileId, st) {
     }
     return h;
   };
-  openSheet({ title: 'Classer la vidéo', body: `${vidBox(fileId).replace('border-radius:12px', 'border-radius:0')}<div id="cfBody" style="padding-top:16px">${draw()}</div>`, foot: `<button class="btn ghost" data-act="cfDel" style="margin-right:auto;color:var(--err)">Supprimer</button><button class="btn" data-act="cfOk">Classer</button>`, cf: { st, draw, fileId } });
+  const order = inboxOrder(); const pos = order.findIndex(x => x.id === fileId); S.revIdx = pos;
+  const old = srcOf(f).path; const oldTxt = old.length && JSON.stringify(old) !== JSON.stringify([INBOX]) ? old.join(' › ') : '';
+  openSheet({ title: `Classer la vidéo<span class="small mu" style="margin-left:10px;font-weight:400">${pos + 1} / ${order.length}</span>`, rawTitle: true, swap: !!(SHEET && SHEET.cf),
+    body: `${vidBox(fileId).replace('border-radius:12px', 'border-radius:0')}<div class="small mu" style="padding:12px 24px 0">${esc(AUTO.base(srcOf(f).name))}${oldTxt ? ' · ' + esc(oldTxt) : ''}</div><div id="cfBody" style="padding-top:8px">${draw()}</div>`,
+    foot: `<button class="btn ghost" data-act="cfDel" style="color:var(--err)">Supprimer</button><button class="btn ghost" data-act="cfSkip" style="margin-right:auto">Passer</button><button class="btn" data-act="cfOk">Classer</button>`, cf: { st, draw, fileId } });
 }
 // Position et côté (Grappling)
 function posFields(p, sd, attr) {
@@ -1172,9 +1198,9 @@ function addVariantTo(st, name, fileId) {
 // Prépare le rangement de toutes les vidéos à classer : proposition, doublons, vidéos pour deux endroits.
 function buildAuto() {
   const items = []; const seen = {};
-  S.inbox.slice().sort((a, b) => (a.path.length - b.path.length) || a.name.localeCompare(b.name)).forEach(f => {
+  S.inbox.filter((f, i, L0) => L0.findIndex(x => x.id === f.id) === i).sort((a, b) => (a.path.length - b.path.length) || a.name.localeCompare(b.name)).forEach(f => {
     const src = srcOf(f); const key = norm(AUTO.base(f.name)) + '|' + (f.size || 0);
-    if (f.size && seen[key]) { items.push({ f, st: 'dup', of: seen[key], on: true }); return; }
+    if (f.size && seen[key] && seen[key].id !== f.id) { items.push({ f, st: 'dup', of: seen[key], on: true }); return; }
     if (f.size) seen[key] = f;
     const g = AUTO.guess(src);
     if (g.sure && g.kind !== 'skip') { const r = resolveGuess(g); if (r.d && (g.kind === 'ex' || (r.i && r.y && r.t))) { items.push({ f, st: g.kind === 'ex' ? 'ex' : 'ok', g, r, on: true }); return; } }
@@ -1191,50 +1217,34 @@ function buildAuto() {
 }
 function vAuto() {
   if (!S.auto) S.auto = buildAuto();
-  const A = S.auto; const by = st => A.items.filter(x => x.st === st);
-  const ok = by('ok').concat(by('ex')), dup = by('dup'), park = by('park').filter(x => JSON.stringify(x.f.path) !== JSON.stringify([INBOX]));
-  const nOn = ok.filter(x => x.on).length + dup.filter(x => x.on).length + park.length + A.aliases.filter(x => x.on).length;
-  let h = bar('Rangement automatique', true);
-  const row = (it, i, title, sub) => `<button class="row" data-act="autoToggle" data-i="${i}" data-k="${it.a ? 'a' : 'i'}">${thumbHtml(it.f ? it.f.id : null) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(title)}</span><span class="t2">${esc(sub)}</span></span><span class="check ${it.on ? 'on' : ''}">${it.on ? ic('check', 18) : ''}</span></button>`;
-  const groups = {};
-  ok.forEach(it => { const g = it.g; const k = it.st === 'ex' ? g.domain + ' › ' + L('exercices') : [g.domain, g.intention, g.type, g.tech].join(' › '); (groups[k] = groups[k] || []).push(it); });
-  h += `<div class="pad small mu" style="padding-bottom:0">${ok.length} vidéo${ok.length > 1 ? 's' : ''} rangée${ok.length > 1 ? 's' : ''} · ${dup.length} doublon${dup.length > 1 ? 's' : ''} · ${A.aliases.length} pour deux endroits · ${park.length + by('park').length - park.length} à classer à la main</div>`;
-  Object.keys(groups).sort().forEach(k => {
-    h += `<div class="sec"><h3>${esc(k)}</h3><span class="small mu">${groups[k].length}</span></div><div class="list">${groups[k].map(it => row(it, A.items.indexOf(it), it.g.variant, [it.g.position, AUTO.sideLabel(it.g.side)].filter(Boolean).join(' · ') || it.f.path.join(' › '))).join('')}</div>`;
-  });
-  if (A.aliases.length) h += `<div class="sec"><h3>Pour deux endroits</h3><span class="small mu">${A.aliases.length}</span></div><div class="list">${A.aliases.map((x, i) => row(Object.assign({ f: x.target && x.target.f }, x), i, AUTO.base(x.a.name), x.target ? 'Aussi dans ' + [x.g.domain, x.g.type, x.g.tech].filter(Boolean).join(' › ') : 'Raccourci Mac sans la vidéo : supprimé')).join('')}</div>`;
-  if (dup.length) h += `<div class="sec"><h3>Doublons à supprimer</h3><span class="small mu">${dup.length}</span></div><div class="list">${dup.map(it => row(it, A.items.indexOf(it), it.f.name, it.f.path.join(' › '))).join('')}</div>`;
-  const pk = by('park');
-  if (pk.length) h += `<div class="sec"><h3>À classer à la main</h3><span class="small mu">${pk.length}</span></div><div class="list">${pk.map(it => `<div class="row">${thumbHtml(it.f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(it.f.name)}</span><span class="t2">${esc(it.f.path.join(' › ') || 'Dossier principal')}</span></span></div>`).join('')}</div>`;
+  const A = S.auto;
+  const move = A.items.filter(x => x.st !== 'dup' && JSON.stringify(x.f.path) !== JSON.stringify([INBOX]));
+  const dup = A.items.filter(x => x.st === 'dup');
+  const n = move.length + dup.filter(x => x.on).length + A.aliases.filter(x => x.on).length;
+  let h = bar('Nettoyer le Drive', true);
+  const row = (it, i, k, title, sub) => `<button class="row" data-act="autoToggle" data-i="${i}" data-k="${k}">${thumbHtml(it.f ? it.f.id : null) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(title)}</span><span class="t2">${esc(sub)}</span></span><span class="check ${it.on ? 'on' : ''}">${it.on ? ic('check', 18) : ''}</span></button>`;
+  h += `<div class="list" style="padding-top:8px">
+    <div class="row"><span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${move.length} vidéo${move.length > 1 ? 's' : ''} regroupée${move.length > 1 ? 's' : ''} dans « ${INBOX} »</span><span class="t2">Anciens dossiers supprimés</span></span></div>
+    <div class="row"><span class="ico">${ic('close', 20)}</span><span class="tt"><span class="t1">${dup.length} doublon${dup.length > 1 ? 's' : ''} à la corbeille</span><span class="t2">Même nom et même taille</span></span></div>
+    <div class="row"><span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t1">${A.aliases.length} raccourci${A.aliases.length > 1 ? 's' : ''} Mac à la corbeille</span><span class="t2">Inutilisables dans le Drive</span></span></div></div>`;
+  if (dup.length) h += `<div class="sec"><h3>Doublons</h3><span class="small mu">${dup.length}</span></div><div class="list">${dup.map(it => row(it, A.items.indexOf(it), 'i', it.f.name, it.f.path.join(' › '))).join('')}</div>`;
+  if (A.aliases.length) h += `<div class="sec"><h3>Raccourcis Mac</h3><span class="small mu">${A.aliases.length}</span></div><div class="list">${A.aliases.map((x, i) => row(Object.assign({ f: x.target && x.target.f }, x), i, 'a', AUTO.base(x.a.name), x.a.path.join(' › ') || 'Dossier principal')).join('')}</div>`;
   h += `<div style="height:96px"></div>`;
-  return `<main>${h}</main><div class="dock"><button class="btn" data-act="autoGo" ${nOn ? '' : 'disabled'}>Tout ranger</button></div>`;
+  return `<main>${h}</main><div class="dock"><button class="btn" data-act="autoGo" ${n ? '' : 'disabled'}>Nettoyer</button></div>`;
 }
+// Regroupe tout dans « À classer » (sans rien classer) et met doublons et raccourcis à la corbeille.
 function applyAuto() {
   const A = S.auto; let n = 0;
   A.items.forEach(it => {
-    if (it.st === 'dup') { if (it.on) { D.trashQ.push(it.f.id); n++; } return; }
-    if (it.st === 'park') { if (JSON.stringify(it.f.path) !== JSON.stringify([INBOX])) { D.parked[it.f.id] = 1; D.hints[it.f.id] = { name: it.f.name, path: it.f.path }; n++; } return; }
-    if (!it.on) return;
-    if (it.st === 'ex') {
-      const rel = it.g.related ? D.techniques.filter(t => norm(t.name) === norm(it.g.related)).map(t => t.id) : [];
-      D.exercises.push({ id: uid(), name: it.g.variant, text: '', domainId: it.r.d, techIds: rel, fileId: it.f.id }); n++; return;
-    }
-    const r = resolveGuess(it.g); it.v = addVariantTo(Object.assign({}, r), it.g.variant, it.f.id); if (it.v) n++;
+    if (it.st === 'dup') { if (it.on) { D.trashQ.push(it.f.id); n++; return; } }
+    if (JSON.stringify(it.f.path) !== JSON.stringify([INBOX]) && !D.parked[it.f.id]) { D.parked[it.f.id] = 1; D.hints[it.f.id] = { name: it.f.name, path: it.f.path }; n++; }
   });
   A.aliases.forEach(x => {
     if (!x.on) return;
-    if (!x.target) { D.trashQ.push(x.a.id); n++; return; }
-    const v = x.target.v || x.target.classified; const fileId = x.target.f ? x.target.f.id : v && v.fileId;
-    if (x.g.kind === 'ex') { if (fileId && !D.exercises.some(e => e.fileId === fileId)) D.exercises.push({ id: uid(), name: x.g.variant, text: '', domainId: x.r.d, techIds: [], fileId }); }
-    else if (v) {
-      const r = resolveGuess(x.g);
-      if (r.y) { let tid = r.t; if (tid === 'new') { const t = { id: uid(), name: r.newT, domainId: r.d, intentionId: r.i, typeId: r.y, armes: '', order: D.techniques.length }; D.techniques.push(t); tid = t.id; }
-        if (tid && tid !== v.techId) { v.alsoTechIds = v.alsoTechIds || []; if (!v.alsoTechIds.includes(tid)) v.alsoTechIds.push(tid); } }
-    }
+    if (x.target && x.target.f) { const h = D.hints[x.target.f.id] || (D.hints[x.target.f.id] = { name: x.target.f.name, path: x.target.f.path }); h.also = x.a.path; }
     D.trashQ.push(x.a.id); n++;
   });
-  const ref = new Set(D.trashQ); D.variants.forEach(v => v.fileId && ref.add(v.fileId)); D.exercises.forEach(e => e.fileId && ref.add(e.fileId));
-  S.inbox = S.inbox.filter(f => !ref.has(f.id)); S.others = (S.others || []).filter(o => !ref.has(o.id));
+  const gone = new Set(D.trashQ); S.inbox = S.inbox.filter(f => !gone.has(f.id)); S.others = (S.others || []).filter(o => !gone.has(o.id));
   S.auto = null; save(true); return n;
 }
 
@@ -1310,9 +1320,10 @@ const ACT = {
   delCurrent() { const F = SHEET.form; closeSheet(); removeItem(F.kind, F.item.id, F.coll); },
   classify(el) { classifyForm(el.dataset.id); },
   autoToggle(el) { const A = S.auto; if (!A) return; const it = el.dataset.k === 'a' ? A.aliases[+el.dataset.i] : A.items[+el.dataset.i]; if (!it) return; it.on = !it.on; haptic(); render(); },
-  autoGo() { const n = applyAuto(); toast(n + ' vidéo' + (n > 1 ? 's' : '') + ' en cours de rangement dans le Drive'); location.hash = '#/banque/techniques'; },
+  autoGo() { applyAuto(); toast('Nettoyage du Drive en cours'); location.hash = '#/banque/aclasser'; },
   autoOpen() { if ((S.serverV || 1) < 2) { confirm2('Mets à jour le serveur Google', 'Dans script.google.com : colle le nouveau Code.gs, puis Déployer › Gérer les déploiements › crayon › Nouvelle version.', 'Réessayer', () => ACT.refreshDrive()); return; } S.auto = null; location.hash = '#/banque/auto'; },
-  cfDel() { const cf = SHEET.cf; const f = S.inbox.find(x => x.id === cf.fileId); confirm2('Supprimer cette vidéo ?', 'Elle part dans la corbeille du Drive.', 'Supprimer', () => { D.trashQ.push(cf.fileId); S.inbox = S.inbox.filter(x => x.id !== cf.fileId); save(); toast('Vidéo supprimée'); }); },
+  cfDel() { const id = SHEET.cf.fileId; D.trashQ.push(id); delete D.parked[id]; delete D.hints[id]; S.inbox = S.inbox.filter(x => x.id !== id); save(true); haptic(); toast('Vidéo supprimée', 'Annuler', () => { D.trashQ = D.trashQ.filter(x => x !== id); save(); loadServer(true); }); nextInbox(id); },
+  cfSkip() { nextInbox(SHEET.cf.fileId, true); },
   cfKind(el) { const cf = SHEET.cf; readCf(); cf.st.kind = el.dataset.v; $('#cfBody').innerHTML = cf.draw(); },
   cfTechs() { readCf(); const cf = SHEET.cf; const back = () => classifyForm(cf.fileId, cf.st); pickMany('Techniques reliées', D.techniques.slice().sort(byName), cf.st.techIds, ids => { cf.st.techIds = ids; back(); }, t => `<span style="font-size:16px">${esc(t.name)}</span><span class="small mu">${esc(techPath(t))}</span>`, back); },
   cfOk() {
@@ -1323,7 +1334,7 @@ const ACT = {
       if (!isGrap(st.d)) { st.p = ''; st.s = ''; }
       addVariantTo(st, name, cf.fileId);
     } else D.exercises.push({ id: uid(), name, text: '', domainId: st.d, techIds: st.techIds, fileId: cf.fileId });
-    delete D.parked[cf.fileId]; delete D.hints[cf.fileId]; S.inbox = S.inbox.filter(f => f.id !== cf.fileId); closeSheet(); save(); toast('Vidéo classée');
+    delete D.parked[cf.fileId]; delete D.hints[cf.fileId]; S.inbox = S.inbox.filter(f => f.id !== cf.fileId); save(true); haptic(); toast('Vidéo classée'); nextInbox(cf.fileId);
   },
   refreshDrive() { S.syncing = true; render(); loadServer().then(() => { S.syncing = false; render(); }); },
   // Réglages
