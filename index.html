@@ -190,7 +190,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.16';
+const APP_V = '2026-12-12.17';
 
 /* ================= Icônes ================= */
 const P = {
@@ -466,7 +466,8 @@ const techPath = t => { if (!t) return ''; const d = domOf(t.domainId), i = get(
 const firstFile = tid => { const v = techVariants(tid).find(x => x.fileId); return v ? v.fileId : null; };
 const thumbUrl = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w640`;
 const previewUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`;
-const rawUrl = (id, r) => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download${r ? '&r=' + r : ''}`;
+const rawUrl = (id, r) => `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&key=${encodeURIComponent(CONN.vkey || '')}${r ? '&r=' + r : ''}`;
+function setVkey(v) { v = String(v || '').trim(); if (v && !/^AIza[\w-]{30,}$/.test(v)) { toast('Clé invalide : elle commence par AIza'); return; } CONN.vkey = v; LS.set('conn', CONN); toast(v ? 'Lecteur iPhone activé' : 'Lecteur Drive'); }
 const driveUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 // Une vidéo doit être partagée « toute personne disposant du lien » pour se lire dans l'appli installée.
 const SHARED = new Set(JSON.parse(localStorage.getItem('ac-shared') || '[]'));
@@ -494,6 +495,8 @@ function vidFail(v) {
 }
 function vidFrame(id, cls, style) {
   ensureShared(id);
+  // Sans clé de lecture vidéo, le lecteur Drive (le seul que Google sert sans clé).
+  if (!CONN.vkey) return `<iframe class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   return `<video class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${rawUrl(id)}" poster="${thumbUrl(id)}" controls playsinline preload="metadata" onerror="vidFail(this)"></video>`;
 }
 const driveLink = id => `<div class="vlinks"><button class="drlink" data-act="fullVid" data-id="${esc(id)}" style="background:none;border:0">${ic('full', 18)}Plein écran</button>` + driveLink0(id) + '</div>';
@@ -1108,6 +1111,7 @@ function vSettings() {
   h += `<div class="pad"><div class="status">${CONN.url ? `<span class="dot ${S.online ? 'ok' : ''}"></span>${S.loading && !S.online ? 'Chargement du Drive…' : S.online ? 'Connecté' : S.syncing ? 'Connexion…' : 'Hors ligne'}${S.lastSync ? `<span class="mu">· ${new Date(S.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>` : ''}` : '<span class="dot"></span>Non connecté'}</div>${S.err && CONN.url && !S.loading ? `<div class="small" style="color:var(--err);margin-top:6px">${esc(S.err)}</div>` : ''}</div>`;
   h += `<div class="field"><label for="cUrl">Adresse du serveur</label><input id="cUrl" value="${esc(CONN.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <div class="field"><label for="cKey">Clé</label><input id="cKey" value="${esc(CONN.key)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+  <div class="field"><label for="cVkey">Clé de lecture vidéo</label><input id="cVkey" value="${esc(CONN.vkey || '')}" placeholder="AIza…" autocapitalize="off" autocorrect="off" spellcheck="false" onchange="setVkey(this.value)"></div>
   <div class="pad" style="display:flex;gap:12px;padding-top:8px"><button class="btn" data-act="connect">${CONN.url ? 'Reconnecter' : 'Connecter'}</button>${CONN.url ? `<button class="btn ghost" data-act="disconnect">Déconnecter</button>` : ''}</div>`;
   h += `<div class="sec"><h3>Sauvegarde</h3></div><div class="pad" style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn ghost" data-act="exportData">Exporter</button><button class="btn ghost" data-act="importData">Importer</button></div>`;
   h += `<div class="pad xs mu" style="padding-top:32px;padding-bottom:24px;text-align:center">${esc(D.settings.appName)} · version ${APP_V}</div>`;
