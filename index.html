@@ -100,9 +100,9 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .nav a .pill{width:64px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center}
 .nav a.on{color:var(--tx)}
 .nav a.on .pill{background:var(--cb);color:var(--ct)}
-.search{height:52px;border-radius:999px;background:var(--s1);display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;color:var(--mu);width:100%;text-align:left}
+.search{height:52px;border-radius:999px;background:var(--s1);display:flex;align-items:center;gap:12px;padding:0 18px;color:var(--mu);flex:1;min-width:0;text-align:left}
 .search span{flex:1;font-size:16px}
-.avatar{width:40px;height:40px;border-radius:999px;background:var(--cb);color:var(--ct);display:flex;align-items:center;justify-content:center}
+.avatar{width:52px;height:52px;flex:none;border-radius:999px;background:var(--cb);color:var(--ct);display:flex;align-items:center;justify-content:center}
 .day{display:flex;align-items:center;gap:16px;padding:12px 20px;min-height:64px;width:100%;text-align:left}
 .day:active{background:var(--s1)}
 .day .d{width:40px;font-size:13px;font-weight:500;color:var(--mu);flex-shrink:0}
@@ -185,7 +185,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.12';
+const APP_V = '2026-12-12.13';
 
 /* ================= Icônes ================= */
 const P = {
@@ -763,7 +763,7 @@ function vWeek() {
   const today = new Date(); const dow = today.getDay(); const mon = monday(today);
   const rows = D.settings.week.slice().sort((a, b) => ((a.dow + 6) % 7) - ((b.dow + 6) % 7));
   const end = new Date(mon); end.setDate(end.getDate() + 6);
-  let h = `<div class="top"><div style="padding:16px 16px 8px"><button class="search" data-go="#/recherche">${ic('search', 22)}<span>Rechercher</span><a class="avatar" href="#/reglages" aria-label="Réglages">${ic('settings', 20)}</a></button></div></div>
+  let h = `<div class="top"><div style="padding:16px 16px 8px;display:flex;align-items:center;gap:8px"><button class="search" data-go="#/recherche">${ic('search', 22)}<span>Rechercher</span></button><a class="avatar" href="#/reglages" aria-label="Réglages">${ic('settings', 22)}</a></div></div>
   <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px">
     <div><h1 class="h1" style="font-size:24px">Cette semaine</h1><div class="small mu" style="margin-top:2px">${mon.getDate()} – ${end.getDate()} ${MONTHS[end.getMonth()]}</div></div>
     <a class="btn tonal" href="#/libre" style="height:40px;padding:0 16px">${ic('dice', 20)}Séance libre</a>
