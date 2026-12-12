@@ -183,7 +183,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.9';
+const APP_V = '2026-12-12.10';
 
 /* ================= Icônes ================= */
 const P = {
@@ -512,8 +512,10 @@ async function api(action, payload, timeout = 30000) {
   if (!CONN.url) throw new Error('Non connecté');
   const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), timeout);
   try {
-    const r = await fetch(CONN.url, { method: 'POST', body: JSON.stringify(Object.assign({ action, key: CONN.key }, payload || {})), signal: ctl.signal, redirect: 'follow' });
-    const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Erreur du serveur'); return j;
+    let r, j;
+    try { r = await fetch(CONN.url, { method: 'POST', body: JSON.stringify(Object.assign({ action, key: CONN.key }, payload || {})), signal: ctl.signal, redirect: 'follow' }); }
+    catch (e) { if (e && e.name === 'AbortError') throw e; throw new Error(navigator.onLine === false ? 'Pas de connexion Internet' : 'Le serveur Google ne répond pas'); }
+    try { j = await r.json(); } catch (e) { throw new Error('Le serveur Google ne répond pas'); } if (!j.ok) throw new Error(j.error || 'Erreur du serveur'); return j;
   } finally { clearTimeout(tm); }
 }
 function wantedPath(fileId) {
@@ -1393,7 +1395,7 @@ const ACT = {
   },
   refreshDrive() { S.syncing = true; render(); loadServer().then(() => { S.syncing = false; render(); }); },
   // Réglages
-  connect() { const url = $('#cUrl').value.trim(), key = $('#cKey').value.trim(); if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('Adresse invalide'); return; } CONN.url = url; CONN.key = key; LS.set('conn', CONN); S.syncing = true; render(); loadServer().then(() => { S.syncing = false; toast(S.online ? 'Drive connecté' : 'Connexion impossible'); render(); }); },
+  connect() { const url = $('#cUrl').value.trim(), key = $('#cKey').value.trim(); if (!/^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/[^\/]+\/exec$/.test(url)) { toast(/\/dev$/.test(url) ? 'Adresse de test : prends l’URL qui finit par /exec' : 'Adresse invalide : elle doit finir par /exec'); return; } CONN.url = url; CONN.key = key; LS.set('conn', CONN); S.syncing = true; render(); loadServer().then(() => { S.syncing = false; toast(S.online ? 'Drive connecté' : 'Connexion impossible'); render(); }); },
   disconnect() { CONN.url = ''; CONN.key = ''; LS.set('conn', CONN); LS.set('drive', null); S.online = false; S.inbox = []; render(); },
   addCat() { prompt2('Nouvelle catégorie', '', v => { D.cats.push({ id: uid(), name: v, domainId: D.domains[0].id, order: D.cats.length }); save(); }); },
   editCat(el) { const c = catOf(el.dataset.id); openSheet({ title: 'Catégorie', body: `<div class="field"><label for="fName">Nom</label><input id="fName" value="${esc(c.name)}"></div><div class="field"><label for="fDom">Pioche dans le domaine</label>${domainSelect('fDom', c.domainId)}</div>`, foot: `<button class="btn" data-act="formOk">Enregistrer</button>`, form: { kind: 'cat', item: c, st: {}, ok: () => { const n = $('#fName').value.trim(); if (!n) return false; c.name = n; c.domainId = $('#fDom').value; return true; } } }); },
