@@ -1,0 +1,151 @@
+/**
+ * Coaching — serveur Google Apps Script
+ *
+ * Rôle : garder les données de l'appli dans ton Google Drive et ranger
+ * tes vidéos dans les bons dossiers (Domaine / Intention / Type / Technique).
+ *
+ * Mise en place (une seule fois) : voir README.md.
+ */
+
+const ROOT_NAME = 'Coaching';
+const DOMAINS = ['Striking MMA', 'Lutte MMA', 'Grappling MMA', 'Shootboxing'];
+const DATA_NAME = 'donnees-coaching.json';
+const VIDEO_EXT = /\.(mp4|mov|m4v|avi|mkv|webm|3gp|mpg|mpeg|wmv)$/i;
+
+/* ---------- À lancer une fois depuis l'éditeur ---------- */
+function setup() {
+  const p = PropertiesService.getScriptProperties();
+  const root = rootFolder_();
+  DOMAINS.forEach(n => child_(root, n, true));
+  dataFile_();
+  let key = p.getProperty('KEY');
+  if (!key) { key = Utilities.getUuid().replace(/-/g, '').slice(0, 12); p.setProperty('KEY', key); }
+  Logger.log('Dossier « %s » prêt dans ton Drive.', ROOT_NAME);
+  Logger.log('CLÉ À COLLER DANS L’APPLI : %s', key);
+}
+
+/* ---------- Appli web ---------- */
+function doGet() {
+  return out_({ ok: true, app: 'Coaching' });
+}
+
+function doPost(e) {
+  let req;
+  try { req = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'Requête illisible' }); }
+  const key = PropertiesService.getScriptProperties().getProperty('KEY');
+  if (!key || req.key !== key) return out_({ ok: false, error: 'Clé incorrecte' });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
+  try {
+    if (req.action === 'load') return out_({ ok: true, data: readData_(), files: listVideos_() });
+    if (req.action === 'save') {
+      if (req.data) writeData_(req.data);
+      const moved = applyMoves_(req.moves || []);
+      if (moved.length) cleanEmpty_(rootFolder_(), 0);
+      return out_({ ok: true, moved: moved });
+    }
+    return out_({ ok: false, error: 'Action inconnue' });
+  } catch (err) {
+    return out_({ ok: false, error: String(err && err.message || err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- Données ---------- */
+function readData_() {
+  const f = dataFile_();
+  const t = f.getBlob().getDataAsString('UTF-8');
+  if (!t || !t.trim()) return null;
+  try { return JSON.parse(t); } catch (e) { return null; }
+}
+function writeData_(d) {
+  dataFile_().setContent(JSON.stringify(d));
+}
+function dataFile_() {
+  const p = PropertiesService.getScriptProperties();
+  const id = p.getProperty('DATA_ID');
+  if (id) { try { const f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const root = rootFolder_();
+  const it = root.getFilesByName(DATA_NAME);
+  const f = it.hasNext() ? it.next() : root.createFile(DATA_NAME, '', 'application/json');
+  p.setProperty('DATA_ID', f.getId());
+  return f;
+}
+
+/* ---------- Dossiers ---------- */
+function rootFolder_() {
+  const p = PropertiesService.getScriptProperties();
+  const id = p.getProperty('ROOT_ID');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const it = DriveApp.getRootFolder().getFoldersByName(ROOT_NAME);
+  const f = it.hasNext() ? it.next() : DriveApp.getRootFolder().createFolder(ROOT_NAME);
+  p.setProperty('ROOT_ID', f.getId());
+  return f;
+}
+function child_(parent, name, create) {
+  const it = parent.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return create ? parent.createFolder(name) : null;
+}
+function ensurePath_(path) {
+  let f = rootFolder_();
+  path.forEach(n => { f = child_(f, clean_(n), true); });
+  return f;
+}
+function clean_(s) { return String(s || 'Sans nom').replace(/[\/\\]/g, '-').trim() || 'Sans nom'; }
+
+/* Liste toutes les vidéos rangées sous « Coaching », avec leur chemin. */
+function listVideos_() {
+  const out = [];
+  const walk = (folder, path) => {
+    const files = folder.getFiles();
+    while (files.hasNext()) {
+      const f = files.next();
+      const name = f.getName();
+      const mime = f.getMimeType() || '';
+      if (mime.indexOf('video/') === 0 || VIDEO_EXT.test(name)) out.push({ id: f.getId(), name: name, path: path });
+    }
+    const subs = folder.getFolders();
+    while (subs.hasNext()) { const s = subs.next(); walk(s, path.concat([s.getName()])); }
+  };
+  walk(rootFolder_(), []);
+  return out;
+}
+
+/* Range les vidéos demandées par l'appli. */
+function applyMoves_(moves) {
+  const done = [];
+  const start = Date.now();
+  moves.forEach(m => {
+    if (Date.now() - start > 240000) return; // le reste sera fait au prochain envoi
+    try {
+      const file = DriveApp.getFileById(m.id);
+      const folder = ensurePath_(m.path);
+      const parents = file.getParents();
+      const inPlace = parents.hasNext() && parents.next().getId() === folder.getId();
+      if (!inPlace) file.moveTo(folder);
+      const ext = (file.getName().match(/\.[a-z0-9]{2,4}$/i) || [''])[0];
+      const wanted = clean_(m.name) + ext;
+      if (file.getName() !== wanted) file.setName(wanted);
+      try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+      done.push({ id: m.id, path: m.path, name: m.name });
+    } catch (e) {}
+  });
+  return done;
+}
+
+/* Supprime les dossiers vides laissés après un rangement (jamais les dossiers de domaine). */
+function cleanEmpty_(folder, depth) {
+  const subs = folder.getFolders();
+  while (subs.hasNext()) {
+    const s = subs.next();
+    cleanEmpty_(s, depth + 1);
+    if (depth === 0 && DOMAINS.indexOf(s.getName()) >= 0) continue;
+    if (!s.getFiles().hasNext() && !s.getFolders().hasNext()) s.setTrashed(true);
+  }
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}

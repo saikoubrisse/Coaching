@@ -1,0 +1,1148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coaching</title>
+<meta name="claude:search" content="Appli web (PWA) d'un coach de MMA pour préparer ses cours : banque de techniques rangées en arbre (domaine, intention, type, technique) avec variantes en vidéo Google Drive, exercices, échauffements et thèmes, liens entre techniques (défense, contre, plan B), planning de la semaine par discipline, générateur de séances et séances libres, historique. Style sombre et épuré inspiré des applis Google, accent bleu.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#131314;--s1:#1E1F20;--s2:#2A2B2E;--s3:#333438;--ln:#3C3D40;--tx:#E3E3E3;--mu:#A8ABAF;
+  --ac:#A8C7FA;--on:#062E6F;--cb:#0B3A7A;--ct:#D3E3FD;--err:#F2B8B5;--errbg:#8C1D18;--ok:#6DD58C;
+  --shadow:0 8px 32px rgba(0,0,0,.5);
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: light){
+  :root{--bg:#FFFFFF;--s1:#F0F4F9;--s2:#E3E8EF;--s3:#D7DDE5;--ln:#DDE3EA;--tx:#1F1F1F;--mu:#5E6267;
+  --ac:#0B57D0;--on:#FFFFFF;--cb:#D3E3FD;--ct:#041E49;--err:#B3261E;--errbg:#F9DEDC;--ok:#146C2E;--shadow:0 8px 32px rgba(0,0,0,.18)}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:'Roboto',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+body{overscroll-behavior-y:none}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+a{color:inherit;text-decoration:none}
+input,textarea,select{background:var(--s1);border:1px solid var(--ln);border-radius:12px;padding:14px 16px;width:100%;font-size:16px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--ac)}
+textarea{resize:none;min-height:96px;line-height:1.45}
+select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23A8ABAF' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:40px}
+svg{display:block;flex-shrink:0}
+#app{max-width:720px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);padding-top:var(--safe-t)}
+.bar{height:64px;display:flex;align-items:center;gap:4px;padding:0 8px 0 4px}
+.bar h2{flex:1;margin:0 0 0 4px;font-size:20px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:44px;height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--tx);flex-shrink:0}
+.ib:active{background:var(--s2)}
+.ib.tone{background:var(--s1)}
+.pad{padding:0 16px}
+.h1{margin:0;font-size:28px;line-height:1.2;font-weight:400}
+.mu{color:var(--mu)}
+.small{font-size:14px}
+.xs{font-size:12px}
+.sec{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 8px;min-height:56px}
+.sec h3{margin:0;font-size:14px;font-weight:500;color:var(--ac);letter-spacing:.01em}
+.sec .lk{font-size:14px;font-weight:500;color:var(--ac);padding:8px 0}
+.list{display:flex;flex-direction:column}
+.row{position:relative;display:flex;align-items:center;gap:16px;min-height:56px;padding:8px 20px;background:var(--bg);width:100%;text-align:left;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.row:active{background:var(--s1)}
+.row .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.row .t1{font-size:16px;line-height:1.35;overflow:hidden;text-overflow:ellipsis}
+.row .t2{font-size:14px;color:var(--mu);line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.row .ct{font-size:14px;color:var(--mu)}
+.row .chev{color:var(--mu)}
+.swrap{position:relative;overflow:hidden}
+.swrap .del{position:absolute;inset:0;background:var(--errbg);color:var(--err);display:flex;align-items:center;justify-content:flex-end;padding-right:24px;font-weight:500;font-size:15px}
+.swrap .row{transition:transform .2s}
+.swrap.dragx .row{transition:none}
+.handle{width:40px;height:44px;margin-right:-12px;display:flex;align-items:center;justify-content:center;color:var(--mu);touch-action:none}
+.sorting{z-index:5;box-shadow:var(--shadow);background:var(--s1)!important}
+.thumb{width:64px;height:44px;border-radius:10px;background:var(--s2);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--tx);overflow:hidden;position:relative}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.thumb svg{position:relative;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.ico{width:40px;height:40px;border-radius:999px;background:var(--s1);display:flex;align-items:center;justify-content:center;color:var(--mu);flex-shrink:0}
+.card{background:var(--s1);border-radius:24px;padding:16px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 16px}
+.chips.scroll::-webkit-scrollbar{display:none}
+.chip{height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--ln);display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;white-space:nowrap;flex-shrink:0;color:var(--tx)}
+.chip.on{background:var(--cb);border-color:var(--cb);color:var(--ct)}
+.chip .n{font-size:12px;opacity:.8}
+.badge{font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;background:var(--cb);color:var(--ct);white-space:nowrap;flex-shrink:0}
+.badge.warn{background:var(--errbg);color:var(--err)}
+.badge.soft{background:var(--s2);color:var(--mu)}
+.btn{height:48px;padding:0 24px;border-radius:999px;background:var(--ac);color:var(--on);font-size:15px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex-shrink:0}
+.btn.tonal{background:var(--cb);color:var(--ct)}
+.btn.ghost{background:transparent;color:var(--ac);border:1px solid var(--ln)}
+.btn.danger{background:var(--errbg);color:var(--err)}
+.btn.full{width:100%}
+.btn:disabled{opacity:.4}
+.fab{position:fixed;right:max(16px,calc(50% - 344px));bottom:calc(96px + var(--safe-b));height:56px;min-width:56px;padding:0 16px;border-radius:16px;background:var(--cb);color:var(--ct);display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;font-weight:500;box-shadow:var(--shadow);z-index:15}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--ln);padding:0 8px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;padding:14px 12px;font-size:14px;font-weight:500;color:var(--mu);white-space:nowrap;display:flex;align-items:center;gap:6px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tab.on{color:var(--ac)}
+.tab.on::after{content:'';position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--ac)}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--s1);padding-bottom:var(--safe-b)}
+.nav .in{max-width:720px;margin:0 auto;height:80px;display:flex;align-items:center;padding:0 8px}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:500;color:var(--mu);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.nav a .pill{width:64px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+.nav a.on{color:var(--tx)}
+.nav a.on .pill{background:var(--cb);color:var(--ct)}
+.search{height:52px;border-radius:999px;background:var(--s1);display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;color:var(--mu);width:100%;text-align:left}
+.search span{flex:1;font-size:16px}
+.avatar{width:40px;height:40px;border-radius:999px;background:var(--cb);color:var(--ct);display:flex;align-items:center;justify-content:center}
+.day{display:flex;align-items:center;gap:16px;padding:12px 20px;min-height:64px;width:100%;text-align:left}
+.day:active{background:var(--s1)}
+.day .d{width:40px;font-size:13px;font-weight:500;color:var(--mu);flex-shrink:0}
+.today{margin:4px 12px;padding:16px;border-radius:24px;background:var(--s1);display:flex;flex-direction:column;gap:12px}
+.kv{display:flex;gap:12px;font-size:14px;line-height:1.4}
+.kv .k{width:104px;flex-shrink:0;color:var(--mu)}
+.hero{position:relative;width:100%;aspect-ratio:16/9;background:var(--s2);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.hero .play{position:relative;width:72px;height:72px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center}
+.hero .hb{position:absolute;top:calc(8px + var(--safe-t));left:4px;right:8px;display:flex;justify-content:space-between;z-index:2}
+.hero .hb .ib{background:rgba(0,0,0,.45);color:#fff}
+.hero.empty{aspect-ratio:auto;height:calc(64px + var(--safe-t));background:var(--bg)}
+.hero.empty .hb .ib{background:transparent;color:var(--tx)}
+.carousel{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:0 20px 8px}
+.carousel::-webkit-scrollbar{display:none}
+.mini{width:184px;flex-shrink:0;display:flex;flex-direction:column;gap:6px;text-align:left}
+.mini .im{height:104px;border-radius:16px;background:var(--s2);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;color:var(--tx)}
+.mini .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mini .k{font-size:12px;font-weight:500;color:var(--ac)}
+.mini .n{font-size:15px;line-height:1.3}
+.pick{display:flex;align-items:center;gap:14px;padding:10px 20px;min-height:64px;width:100%;text-align:left}
+.pick:active{background:var(--s1)}
+.radio{width:24px;height:24px;border-radius:999px;border:2px solid var(--mu);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.radio.on{border-color:var(--ac)}
+.radio.on::after{content:'';width:12px;height:12px;border-radius:999px;background:var(--ac)}
+.check{width:24px;height:24px;border-radius:6px;border:2px solid var(--mu);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--on)}
+.check.on{background:var(--ac);border-color:var(--ac)}
+.idea{margin:0 16px;padding:16px;border-radius:24px;background:var(--s1);display:flex;gap:12px;align-items:flex-start}
+.idea .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.idea .t1{font-size:16px;font-weight:500;line-height:1.35}
+.idea .t2{font-size:15px;line-height:1.45;white-space:pre-line}
+.empty{padding:48px 24px;text-align:center;color:var(--mu);font-size:15px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:4px 16px 12px;font-size:14px;color:var(--mu)}
+.crumbs a{padding:6px 4px;color:var(--ac);font-weight:500}
+.crumbs svg{color:var(--mu)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;opacity:0;transition:opacity .2s}
+.scrim.show{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;max-width:720px;margin:0 auto;background:var(--s1);border-radius:28px 28px 0 0;max-height:92vh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1);padding-bottom:var(--safe-b)}
+.sheet.show{transform:none}
+.sheet .grab{width:32px;height:4px;border-radius:4px;background:var(--mu);opacity:.4;margin:12px auto 4px;flex-shrink:0}
+.sheet .sh{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 24px;min-height:56px;flex-shrink:0}
+.sheet .sh h4{flex:1;margin:0;font-size:20px;font-weight:400}
+.sheet .sb{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 16px}
+.sheet .sf{padding:12px 24px 16px;display:flex;gap:12px;justify-content:flex-end;flex-shrink:0}
+.sheet .row,.sheet .pick{background:var(--s1)}
+.sheet .row:active,.sheet .pick:active{background:var(--s2)}
+.sheet input,.sheet textarea,.sheet select{background:var(--bg)}
+.field{display:flex;flex-direction:column;gap:8px;padding:8px 24px}
+.field label{font-size:14px;font-weight:500;color:var(--mu)}
+.seg{display:flex;background:var(--bg);border:1px solid var(--ln);border-radius:999px;padding:3px}
+.seg button{flex:1;height:40px;border-radius:999px;font-size:14px;font-weight:500;color:var(--mu)}
+.seg button.on{background:var(--cb);color:var(--ct)}
+.menu .row{min-height:56px;font-size:16px}
+.menu .row.red{color:var(--err)}
+.toast{position:fixed;left:50%;bottom:calc(104px + var(--safe-b));transform:translateX(-50%) translateY(20px);z-index:60;background:var(--tx);color:var(--bg);border-radius:12px;padding:0 8px 0 16px;min-height:48px;display:flex;align-items:center;gap:8px;font-size:14px;opacity:0;transition:all .2s;max-width:calc(100% - 32px);box-shadow:var(--shadow);pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.toast button{color:var(--ac);font-weight:500;padding:12px 8px;filter:invert(0)}
+@media (prefers-color-scheme: dark){.toast button{color:#0B57D0}}
+.vid{width:100%;aspect-ratio:16/9;background:#000;border:0;display:block}
+.status{display:flex;align-items:center;gap:8px;font-size:14px}
+.dot{width:8px;height:8px;border-radius:999px;background:var(--mu)}
+.dot.ok{background:var(--ok)}
+.hidden{display:none!important}
+.spin{width:20px;height:20px;border-radius:999px;border:2px solid var(--ln);border-top-color:var(--ac);animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.year .row{min-height:48px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+<div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
+<script>
+'use strict';
+const APP_V = '2026-12-12.2';
+
+/* ================= Icônes ================= */
+const P = {
+  back:'<path d="M15 5l-7 7 7 7"/>', more:'<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>', down:'<path d="M6 9l6 6 6-6"/>', search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', plus:'<path d="M12 5v14M5 12h14"/>', close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  week:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', bank:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+  hist:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', folder:'<path d="M3 7h6l2 2h10v10H3z"/>', link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  drag:'<path d="M5 9h14M5 15h14"/>', check:'<path d="M5 12l5 5 9-10"/>', spark:'<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', note:'<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
+  flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 1.5 1 2 2 2 3 0-2 .5-4 1-6z"/>', target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none"/>',
+  cloud:'<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/>'
+};
+function ic(n, s = 24) { return `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`; }
+const PLAY = s => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+
+/* ================= Outils ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+const byOrder = (a, b) => (a.order || 0) - (b.order || 0);
+const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base' });
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const LS = { get(k, d) { try { const v = localStorage.getItem('ac-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('ac-' + k, JSON.stringify(v)); } catch (e) {} } };
+const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+const DAYS3 = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function iso(d) { const z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+function parseIso(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function monday(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return x; }
+const weekKey = d => iso(monday(d || new Date()));
+function weeksBetween(a, b) { return Math.round((monday(parseIso(b)) - monday(parseIso(a))) / (7 * 864e5)); }
+function fmtDay(d) { return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+function fmtShort(d) { return d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 4).replace(/\.$/, '') + (MONTHS[d.getMonth()].length > 4 ? '.' : ''); }
+const HAP = (() => { try { const l = document.createElement('label'); l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none'; l.innerHTML = '<input type="checkbox" switch>'; document.body.appendChild(l); return l; } catch (e) { return null; } })();
+function haptic() { try { if (navigator.vibrate) navigator.vibrate(12); else if (HAP) HAP.click(); } catch (e) {} }
+let toastT;
+function toast(msg, btn, fn) {
+  const t = $('#toast'); $('#toastTx').textContent = msg; const b = $('#toastBtn');
+  if (btn) { b.textContent = btn; b.classList.remove('hidden'); b.onclick = () => { t.classList.remove('show'); fn && fn(); }; } else b.classList.add('hidden');
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), btn ? 5000 : 2500);
+}
+
+/* ================= Données ================= */
+function defaultData() {
+  const dom = [['d-str', 'Striking MMA'], ['d-lut', 'Lutte MMA'], ['d-gra', 'Grappling MMA'], ['d-sho', 'Shootboxing']].map(([id, name], i) => ({ id, name, order: i }));
+  const types = {
+    'd-str': ['Percussion poings', 'Percussion pieds', 'Genoux et coudes', 'Feinte', 'Déplacement', 'Clinch'],
+    'd-lut': ['Takedown', 'Clinch', 'Contrôle', 'Relevé'],
+    'd-gra': ['Soumission', 'Passage de garde', 'Renversement', 'Contrôle', 'Ground and pound', 'Sortie de position'],
+    'd-sho': ['Shoot', 'Feinte', 'Transition']
+  };
+  const T = []; Object.entries(types).forEach(([d, L]) => L.forEach((name, i) => T.push({ id: uid() + i, domainId: d, name, order: i })));
+  return {
+    v: 1, rev: 0, updated: 0,
+    settings: {
+      appName: 'Coaching',
+      labels: { semaine: 'Semaine', banque: 'Banque', historique: 'Historique', techniques: 'Techniques', exercices: 'Exercices', echauffements: 'Échauffements', themes: 'Thèmes', aclasser: 'À classer' },
+      week: [{ dow: 1, catId: 'c-str' }, { dow: 2, catId: 'c-lut' }, { dow: 4, catId: 'c-mma' }, { dow: 5, catId: 'c-gra' }, { dow: 6, fixed: 'Sparring', text: 'Échauffement\nSparring\nRetour au calme' }]
+    },
+    cats: [{ id: 'c-str', name: 'Striking MMA', domainId: 'd-str', order: 0 }, { id: 'c-lut', name: 'Lutte MMA', domainId: 'd-lut', order: 1 }, { id: 'c-mma', name: 'MMA', domainId: 'd-sho', order: 2 }, { id: 'c-gra', name: 'Grappling MMA', domainId: 'd-gra', order: 3 }],
+    domains: dom,
+    intentions: [{ id: 'i-att', name: 'Attaque', order: 0 }, { id: 'i-def', name: 'Défense', order: 1 }, { id: 'i-con', name: 'Contre', order: 2 }],
+    types: T, techniques: [], variants: [], links: [], exercises: [], warmups: [], themes: [],
+    cycles: {}, cycleLog: [], plans: {}, libres: [], files: {}
+  };
+}
+let D = LS.get('data', null) || defaultData();
+const CONN = LS.get('conn', { url: '', key: '' });
+const S = { inbox: [], driveFiles: null, online: false, syncing: false, libre: LS.get('libre', null), sel: {}, scroll: {}, lastSync: 0, err: '' };
+
+const get = (coll, id) => D[coll].find(x => x.id === id);
+const L = k => D.settings.labels[k] || k;
+const domOf = id => get('domains', id);
+const catOf = id => get('cats', id);
+const techVariants = tid => D.variants.filter(v => v.techId === tid).sort(byOrder);
+const techExercises = tid => D.exercises.filter(e => (e.techIds || []).includes(tid));
+const techPath = t => { if (!t) return ''; const d = domOf(t.domainId), i = get('intentions', t.intentionId), y = get('types', t.typeId); return [d && d.name, i && i.name, y && y.name].filter(Boolean).join(' › '); };
+const firstFile = tid => { const v = techVariants(tid).find(x => x.fileId); return v ? v.fileId : null; };
+const thumbUrl = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w640`;
+const previewUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`;
+const thumbHtml = (fileId, cls = 'thumb', size = 16) => fileId ? `<span class="${cls}"><img src="${thumbUrl(fileId)}" alt="" loading="lazy" onerror="this.remove()">${PLAY(size)}</span>` : '';
+const ARMES = [['poings', 'Poings'], ['pieds-poings', 'Pieds-poings'], ['mma', 'Spécifique MMA']];
+const disciplinesOf = t => t.armes === 'poings' ? 'Boxe anglaise, Kick, Striking MMA' : t.armes === 'pieds-poings' ? 'Kick, Striking MMA' : t.armes === 'mma' ? 'Striking MMA' : '';
+const LINKS = { defense: ['Défense', 'Défend'], contre: ['Contre', 'Contre sur'], planb: ['Plan B', 'Plan B de'] };
+
+function techLinks(tid) {
+  const out = [];
+  D.links.forEach(l => {
+    if (l.a === tid) { const t = get('techniques', l.b); if (t) out.push({ l, t, label: LINKS[l.kind][0] }); }
+    else if (l.b === tid) { const t = get('techniques', l.a); if (t) out.push({ l, t, label: LINKS[l.kind][1] }); }
+  });
+  return out;
+}
+function family(t) { const n = norm(t.name); return D.techniques.filter(x => x.id !== t.id && norm(x.name) === n); }
+function gaps(t) {
+  const g = []; const i = get('intentions', t.intentionId);
+  if (i && norm(i.name) === 'attaque') {
+    const hasDef = D.links.some(l => (l.a === t.id && l.kind === 'defense') || (l.b === t.id && l.kind === 'contre')) || family(t).some(f => { const fi = get('intentions', f.intentionId); return fi && norm(fi.name) !== 'attaque'; });
+    if (!hasDef) g.push('Aucune défense');
+  }
+  if (!techExercises(t.id).length) g.push('Aucun exercice');
+  if (!techVariants(t.id).some(v => v.fileId)) g.push('Aucune vidéo');
+  return g;
+}
+
+let saveT;
+function save(silent) {
+  D.rev = (D.rev || 0) + 1; D.updated = Date.now(); LS.set('data', D);
+  if (CONN.url) { clearTimeout(saveT); saveT = setTimeout(pushServer, 1200); }
+  if (!silent) render();
+}
+
+/* ================= Serveur (Google Apps Script) ================= */
+async function api(action, payload, timeout = 30000) {
+  if (!CONN.url) throw new Error('Non connecté');
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const r = await fetch(CONN.url, { method: 'POST', body: JSON.stringify(Object.assign({ action, key: CONN.key }, payload || {})), signal: ctl.signal, redirect: 'follow' });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Erreur du serveur'); return j;
+  } finally { clearTimeout(tm); }
+}
+function wantedPath(fileId) {
+  const v = D.variants.find(x => x.fileId === fileId);
+  if (v) { const t = get('techniques', v.techId); if (!t) return null; const d = domOf(t.domainId), i = get('intentions', t.intentionId), y = get('types', t.typeId);
+    return { path: [d && d.name, i && i.name, y && y.name, t.name].map(x => x || 'Sans nom'), name: t.name + ' – ' + v.name }; }
+  const e = D.exercises.find(x => x.fileId === fileId);
+  if (e) { const d = domOf(e.domainId); return { path: [d ? d.name : 'Exercices', 'Exercices'], name: e.name }; }
+  return null;
+}
+function pendingMoves() {
+  const ids = new Set(); D.variants.forEach(v => v.fileId && ids.add(v.fileId)); D.exercises.forEach(e => e.fileId && ids.add(e.fileId));
+  const out = [];
+  ids.forEach(id => { const w = wantedPath(id); if (!w) return; const f = D.files[id] || {}; if (JSON.stringify(f.path) !== JSON.stringify(w.path) || f.name !== w.name) out.push({ id, path: w.path, name: w.name }); });
+  return out;
+}
+async function pushServer() {
+  if (!CONN.url || S.syncing) { if (S.syncing) { clearTimeout(saveT); saveT = setTimeout(pushServer, 1500); } return; }
+  S.syncing = true;
+  try {
+    const moves = pendingMoves();
+    const j = await api('save', { data: D, moves }, 120000);
+    (j.moved || []).forEach(m => { D.files[m.id] = { path: m.path, name: m.name }; });
+    if ((j.moved || []).length) LS.set('data', D);
+    S.online = true; S.err = ''; S.lastSync = Date.now();
+  } catch (e) { S.online = false; S.err = String(e.message || e); }
+  S.syncing = false; if (location.hash.startsWith('#/reglages')) render();
+}
+function applyDriveFiles(files) {
+  // Fichiers déplacés directement dans le Drive : on met l'appli à jour.
+  let changed = false; const known = new Set();
+  files.forEach(f => {
+    known.add(f.id);
+    const v = D.variants.find(x => x.fileId === f.id), e = D.exercises.find(x => x.fileId === f.id);
+    const synced = D.files[f.id];
+    if (!(v || e) || !synced) return;
+    if (JSON.stringify(synced.path) === JSON.stringify(f.path)) return;
+    if (v && f.path.length >= 4) {
+      const [dn, inn, tn, techn] = f.path;
+      let d = D.domains.find(x => norm(x.name) === norm(dn)); if (!d) return;
+      let i = D.intentions.find(x => norm(x.name) === norm(inn)); if (!i) { i = { id: uid(), name: inn, order: D.intentions.length }; D.intentions.push(i); }
+      let y = D.types.find(x => x.domainId === d.id && norm(x.name) === norm(tn)); if (!y) { y = { id: uid(), domainId: d.id, name: tn, order: 99 }; D.types.push(y); }
+      let t = D.techniques.find(x => x.domainId === d.id && x.intentionId === i.id && x.typeId === y.id && norm(x.name) === norm(techn));
+      if (!t) { t = { id: uid(), name: techn, domainId: d.id, intentionId: i.id, typeId: y.id, armes: '', order: 99 }; D.techniques.push(t); }
+      v.techId = t.id; D.files[f.id] = { path: f.path, name: synced.name }; changed = true;
+    } else if (e && f.path.length >= 1) {
+      const d = D.domains.find(x => norm(x.name) === norm(f.path[0])); if (d) { e.domainId = d.id; D.files[f.id] = { path: f.path, name: synced.name }; changed = true; }
+    }
+  });
+  const referenced = new Set(); D.variants.forEach(v => v.fileId && referenced.add(v.fileId)); D.exercises.forEach(x => x.fileId && referenced.add(x.fileId));
+  S.inbox = files.filter(f => !referenced.has(f.id));
+  if (changed) save(true);
+}
+async function loadServer(quiet) {
+  if (!CONN.url) return;
+  try {
+    const j = await api('load', {}, 90000);
+    S.online = true; S.err = '';
+    if (j.data && (j.data.updated || 0) > (D.updated || 0)) { D = Object.assign(defaultData(), j.data); LS.set('data', D); }
+    else if (!j.data || (j.data.updated || 0) < (D.updated || 0)) { pushServer(); }
+    applyDriveFiles(j.files || []);
+    S.lastSync = Date.now();
+  } catch (e) { S.online = false; S.err = String(e.message || e); if (!quiet) toast('Connexion au Drive impossible'); }
+  render();
+}
+
+/* ================= Générateur ================= */
+function lastUsed(tid) {
+  let last = '';
+  Object.entries(D.plans).forEach(([k, p]) => { if (p.techId === tid) { const w = k.split('|')[1]; if (w > last) last = w; } });
+  D.cycleLog.forEach(c => { if (c.techId === tid && c.start > last) last = c.start; });
+  return last;
+}
+function candidates(catId, armes) {
+  const c = catOf(catId); let L = D.techniques.filter(t => !c || t.domainId === c.domainId);
+  if (armes === 'poings') L = L.filter(t => t.armes === 'poings');
+  if (armes === 'pieds-poings') L = L.filter(t => t.armes === 'poings' || t.armes === 'pieds-poings');
+  return L;
+}
+function proposeTech(catId, armes, exclude, fresh) {
+  let L = candidates(catId, armes).filter(t => !exclude || !exclude.includes(t.id));
+  if (!L.length) return null;
+  if (!fresh) return rnd(L);
+  const withVar = L.filter(t => techVariants(t.id).length); if (withVar.length) L = withVar;
+  L = L.map(t => ({ t, u: lastUsed(t.id) })).sort((a, b) => a.u.localeCompare(b.u));
+  const never = L.filter(x => !x.u); const pool = never.length ? never : L.slice(0, Math.max(1, Math.ceil(L.length / 3)));
+  return rnd(pool).t;
+}
+function proposeWarmup(catId, techId, exclude) {
+  const c = catOf(catId); let all = D.warmups.filter(w => w.id !== exclude);
+  const linked = all.filter(w => techId && (w.techIds || []).includes(techId)); if (linked.length) return rnd(linked);
+  const dom = all.filter(w => c && w.domainId === c.domainId && !(w.techIds || []).length); if (dom.length) return rnd(dom);
+  const dom2 = all.filter(w => c && w.domainId === c.domainId); if (dom2.length) return rnd(dom2);
+  const free = all.filter(w => !w.domainId); return free.length ? rnd(free) : (all.length ? rnd(all) : null);
+}
+function proposeTheme(catId, exIds, exclude) {
+  const c = catOf(catId); let all = D.themes.filter(t => t.id !== exclude);
+  const linked = all.filter(t => (t.exIds || []).some(x => (exIds || []).includes(x))); if (linked.length) return rnd(linked);
+  const dom = all.filter(t => c && t.domainId === c.domainId && !(t.exIds || []).length); if (dom.length) return rnd(dom);
+  const dom2 = all.filter(t => c && t.domainId === c.domainId); if (dom2.length) return rnd(dom2);
+  const free = all.filter(t => !t.domainId); return free.length ? rnd(free) : (all.length ? rnd(all) : null);
+}
+
+/* ================= Planning de la semaine ================= */
+function cycleWeek(catId, wk) { const c = D.cycles[catId]; if (!c) return 0; return weeksBetween(c.start, wk || weekKey()) + 1; }
+function plan(catId, wk) {
+  wk = wk || weekKey(); const k = catId + '|' + wk; let p = D.plans[k]; const c = D.cycles[catId];
+  if (!p && c && wk === weekKey()) {
+    p = { techId: c.techId, variantId: null, exIds: [], warmupId: null, themeId: null };
+    const w = proposeWarmup(catId, c.techId); if (w) p.warmupId = w.id;
+    const th = proposeTheme(catId, []); if (th) p.themeId = th.id;
+    D.plans[k] = p; LS.set('data', D);
+  }
+  if (p && c && wk === weekKey() && p.techId !== c.techId) { p.techId = c.techId; p.variantId = null; p.exIds = []; }
+  return p || null;
+}
+function variantWeeks(catId, techId) {
+  const c = D.cycles[catId]; const out = {}; if (!c) return out;
+  Object.entries(D.plans).forEach(([k, p]) => { const [cid, wk] = k.split('|'); if (cid === catId && p.techId === techId && p.variantId && wk >= c.start) { (out[p.variantId] = out[p.variantId] || []).push(weeksBetween(c.start, wk) + 1); } });
+  return out;
+}
+function startCycle(catId, techId) {
+  const wk = weekKey(); D.cycles[catId] = { techId, start: wk };
+  D.cycleLog.push({ catId, techId, start: wk });
+  const k = catId + '|' + wk; delete D.plans[k]; plan(catId, wk); save();
+}
+
+/* ================= Rendu ================= */
+function route() { const h = location.hash.replace(/^#\/?/, '') || 'semaine'; return h.split('/').map(decodeURIComponent); }
+function nav(active) {
+  const it = [['semaine', 'week', L('semaine')], ['banque', 'bank', L('banque')], ['historique', 'hist', L('historique')]];
+  return `<nav class="nav"><div class="in">${it.map(([r, i, t]) => `<a href="#/${r}" class="${active === r ? 'on' : ''}" data-lp="label:${r}"><span class="pill">${ic(i)}</span>${esc(t)}</a>`).join('')}</div></nav>`;
+}
+function bar(title, back, right = '') {
+  return `<div class="top"><div class="bar">${back ? `<button class="ib" data-act="back" aria-label="Retour">${ic('back')}</button>` : ''}<h2>${esc(title)}</h2>${right}</div></div>`;
+}
+function render() {
+  const r = route(); const key = location.hash || '#/semaine';
+  let html = '';
+  try {
+    if (r[0] === 'semaine') html = vWeek();
+    else if (r[0] === 'seance') html = vSession(r[1]);
+    else if (r[0] === 'libre') html = vLibre();
+    else if (r[0] === 'banque') html = vBank(r[1] || 'techniques', r.slice(2));
+    else if (r[0] === 'tech') html = vTech(r[1]);
+    else if (r[0] === 'historique') html = vHist(r[1] || 'semaines');
+    else if (r[0] === 'hist-libre') html = vLibreSaved(r[1]);
+    else if (r[0] === 'reglages') html = vSettings();
+    else if (r[0] === 'recherche') html = vSearch();
+    else html = vWeek();
+  } catch (e) { console.error(e); html = bar('Erreur', true) + `<div class="empty">${esc(e.message)}</div>`; }
+  $('#app').innerHTML = html;
+  document.title = D.settings.appName;
+  const sy = S.scroll[key]; window.scrollTo(0, sy || 0);
+  const q = $('#q'); if (q && !q.dataset.f) { q.dataset.f = 1; q.focus(); const v = q.value; q.value = ''; q.value = v; }
+}
+window.addEventListener('scroll', () => { S.scroll[location.hash || '#/semaine'] = window.scrollY; }, { passive: true });
+
+/* ---------- Semaine ---------- */
+function vWeek() {
+  const today = new Date(); const dow = today.getDay(); const mon = monday(today);
+  const rows = D.settings.week.slice().sort((a, b) => ((a.dow + 6) % 7) - ((b.dow + 6) % 7));
+  const end = new Date(mon); end.setDate(end.getDate() + 6);
+  let h = `<div class="top"><div style="padding:16px 16px 8px"><button class="search" data-go="#/recherche">${ic('search', 22)}<span>Rechercher</span><a class="avatar" href="#/reglages" aria-label="Réglages">${ic('settings', 20)}</a></button></div></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px">
+    <div><h1 class="h1" style="font-size:24px">Cette semaine</h1><div class="small mu" style="margin-top:2px">${mon.getDate()} – ${end.getDate()} ${MONTHS[end.getMonth()]}</div></div>
+    <a class="btn tonal" href="#/libre" style="height:40px;padding:0 16px">${ic('dice', 20)}Séance libre</a>
+  </div><div class="list">`;
+  rows.forEach(w => {
+    const isToday = w.dow === dow;
+    if (w.fixed) {
+      h += isToday ? `<div class="today"><div style="display:flex;align-items:center;gap:12px"><span class="badge">${DAYS3[w.dow]} · Aujourd’hui</span></div><div style="font-size:22px;font-weight:500">${esc(w.fixed)}</div><div class="small" style="white-space:pre-line;line-height:1.6">${esc(w.text || '')}</div></div>`
+        : `<div class="day"><span class="d">${DAYS3[w.dow]}</span><span class="tt" style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:15px;font-weight:500">${esc(w.fixed)}</span><span class="small mu">${esc((w.text || '').split('\n').join(' · '))}</span></span></div>`;
+      return;
+    }
+    const c = catOf(w.catId); if (!c) return;
+    const cy = D.cycles[c.id]; const t = cy && get('techniques', cy.techId); const wn = cycleWeek(c.id);
+    if (isToday) {
+      const p = plan(c.id); const v = p && p.variantId && get('variants', p.variantId);
+      const wu = p && p.warmupId && get('warmups', p.warmupId); const th = p && p.themeId && get('themes', p.themeId);
+      const exs = p ? (p.exIds || []).map(id => get('exercises', id)).filter(Boolean) : [];
+      h += `<div class="today">
+        <div style="display:flex;align-items:center;gap:12px"><span class="badge">${DAYS3[w.dow]} · Aujourd’hui</span><span style="flex:1"></span>${t ? `<span class="small mu">Semaine ${wn}</span>` : ''}</div>
+        <div style="display:flex;flex-direction:column;gap:2px"><span class="small mu">${esc(c.name)}</span><span style="font-size:22px;font-weight:500;line-height:1.25">${t ? esc(t.name) : 'Aucune technique en cours'}</span></div>
+        ${t ? `<div class="kv"><span class="k">Variante</span><span>${v ? esc(v.name) : '<span class="mu">À choisir</span>'}</span></div>
+        <div class="kv"><span class="k">${esc(L('echauffements').replace(/s$/, ''))}</span><span>${wu ? esc(wu.name || wu.text) : '<span class="mu">Aucun</span>'}</span></div>
+        <div class="kv"><span class="k">${esc(L('exercices'))}</span><span>${exs.length ? esc(exs.map(e => e.name).join(' · ')) : '<span class="mu">À choisir</span>'}</span></div>
+        <div class="kv"><span class="k">Thème</span><span>${th ? esc(th.name || th.text) : '<span class="mu">Aucun</span>'}</span></div>` : ''}
+        <div style="display:flex;gap:8px;padding-top:4px">${t ? `<a class="btn" style="flex:1" href="#/seance/${c.id}">Ouvrir la séance</a>` : `<button class="btn" style="flex:1" data-act="newTech" data-cat="${c.id}">Choisir une technique</button>`}</div>
+      </div>`;
+    } else {
+      h += `<a class="day" href="#/seance/${c.id}"><span class="d">${DAYS3[w.dow]}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font-size:15px;font-weight:500">${esc(c.name)}</span><span class="small mu">${t ? esc(t.name) : 'Aucune technique en cours'}</span></span>${t ? `<span class="small mu">Sem. ${wn}</span>` : ''}</a>`;
+    }
+  });
+  h += `</div>`;
+  return `<main>${h}</main>${nav('semaine')}`;
+}
+
+/* ---------- Séance (semaine ou libre) ---------- */
+function heroHtml(fileId, backHref, menuAct) {
+  const btns = `<div class="hb"><button class="ib" data-act="back" aria-label="Retour">${ic('back')}</button>${menuAct ? `<button class="ib" data-act="${menuAct}" aria-label="Plus d’options">${ic('more')}</button>` : ''}</div>`;
+  if (!fileId) return `<div class="hero empty">${btns}</div>`;
+  return `<div class="hero" id="hero">${btns}<img src="${thumbUrl(fileId)}" alt="" onerror="this.remove()"><button class="play" data-act="playHero" data-file="${esc(fileId)}" aria-label="Lire la vidéo">${PLAY(34)}</button></div>`;
+}
+function sessionBody(o) {
+  // o: {catId, p (plan-like), mode:'semaine'|'libre'}
+  const { catId, p, mode } = o; const c = catOf(catId); const t = p && p.techId && get('techniques', p.techId);
+  const sel = p && p.variantId ? get('variants', p.variantId) : null;
+  const file = (sel && sel.fileId) || (t && firstFile(t.id));
+  let h = heroHtml(file, '#/semaine', mode === 'semaine' ? 'sessMenu' : 'libreMenu');
+  if (!t) {
+    h += `<div class="pad" style="padding-top:8px"><div class="small mu">${esc(c ? c.name : '')}</div><h1 class="h1" style="margin:4px 0 0">Aucune technique</h1></div>
+      <div class="empty">${D.techniques.length ? '' : 'Ta banque est vide pour l’instant.'}<button class="btn" data-act="${mode === 'semaine' ? 'newTech' : 'libreGen'}" data-cat="${catId || ''}">${mode === 'semaine' ? 'Choisir une technique' : 'Générer une séance'}</button></div>`;
+    return h;
+  }
+  const wn = mode === 'semaine' ? cycleWeek(catId) : 0;
+  h += `<div style="display:flex;align-items:flex-start;gap:8px;padding:16px 12px 8px 20px">
+    <a href="#/tech/${t.id}" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+      <span class="small" style="color:var(--ac);font-weight:500">${esc(techPath(t))}</span>
+      <h1 class="h1" style="font-size:26px;font-weight:500">${esc(t.name)}</h1>
+      <span class="small mu">${mode === 'semaine' ? `${esc(c.name)} · Semaine ${wn}` : esc(c ? c.name : 'Séance libre')}</span>
+    </a>
+    <button class="ib tone" data-act="${mode === 'semaine' ? 'newTech' : 'libreTech'}" data-cat="${catId || ''}" aria-label="${mode === 'semaine' ? 'Nouvelle technique' : 'Autre technique'}">${ic('refresh', 20)}</button>
+  </div>`;
+  const links = techLinks(t.id);
+  if (links.length) h += `<div class="carousel" style="padding-top:8px">${links.map(x => { const f = firstFile(x.t.id); return `<a class="mini" href="#/tech/${x.t.id}"><span class="im">${f ? `<img src="${thumbUrl(f)}" alt="" loading="lazy" onerror="this.remove()">${PLAY(24)}` : ic('link', 24)}</span><span class="k">${esc(x.label)}</span><span class="n">${esc(x.t.name)}</span></a>`; }).join('')}</div>`;
+  // Variantes
+  const vars = techVariants(t.id); const vw = mode === 'semaine' ? variantWeeks(catId, t.id) : {};
+  h += `<div class="sec"><h3>Variantes</h3><span class="small mu">${vars.length}</span></div>`;
+  h += vars.length ? `<div class="list">${vars.map(v => { const on = p.variantId === v.id; const ws = (vw[v.id] || []).sort((a, b) => a - b);
+    return `<button class="pick" data-act="pickVar" data-id="${v.id}"><span class="radio ${on ? 'on' : ''}"></span>${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span style="flex:1;min-width:0;font-size:16px;line-height:1.35">${esc(v.name)}</span>${ws.map(n => `<span class="badge ${on && n === wn ? '' : 'soft'}">S${n}</span>`).join('')}</button>`; }).join('')}</div>`
+    : `<div class="pad small mu" style="padding-bottom:8px">Aucune variante</div>`;
+  // Exercices
+  const exs = techExercises(t.id);
+  h += `<div class="sec"><h3>${esc(L('exercices'))}</h3><span class="small mu">${exs.length}</span></div>`;
+  h += exs.length ? `<div class="list">${exs.map(e => { const on = (p.exIds || []).includes(e.id);
+    return `<button class="pick" data-act="pickEx" data-id="${e.id}"><span class="check ${on ? 'on' : ''}">${on ? ic('check', 16) : ''}</span>${e.fileId ? thumbHtml(e.fileId) : ''}<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;line-height:1.35">${esc(e.name)}</span>${e.text ? `<span class="small mu" style="line-height:1.4">${esc(e.text)}</span>` : ''}</span></button>`; }).join('')}</div>`
+    : `<div class="pad small mu" style="padding-bottom:8px">Aucun exercice relié</div>`;
+  // Échauffement + Thème
+  const wu = p.warmupId && get('warmups', p.warmupId); const th = p.themeId && get('themes', p.themeId);
+  const idea = (label, item, actR, actC) => `<div class="sec"><h3>${esc(label)}</h3><button class="lk" data-act="${actC}">Choisir</button></div>
+    <div class="idea"><div class="tt">${item ? `${item.name ? `<span class="t1">${esc(item.name)}</span>` : ''}${item.text ? `<span class="t2 ${item.name ? 'mu' : ''}">${esc(item.text)}</span>` : ''}` : '<span class="t2 mu">Aucune proposition</span>'}</div>
+    <button class="ib" data-act="${actR}" aria-label="Autre idée" style="background:var(--s2);margin:-4px -4px 0 0">${ic('refresh', 20)}</button></div>`;
+  h += idea(L('echauffements').replace(/s$/, ''), wu, 'otherWarm', 'chooseWarm');
+  h += idea(L('themes').replace(/s$/, ''), th, 'otherTheme', 'chooseTheme');
+  if (mode === 'libre') h += `<div class="pad" style="padding-top:24px"><button class="btn full" data-act="libreSave">Enregistrer la séance</button></div>`;
+  h += `<div style="height:24px"></div>`;
+  return h;
+}
+function vSession(catId) {
+  const c = catOf(catId); if (!c) return bar('Séance', true) + '<div class="empty">Séance introuvable</div>';
+  S.ctx = { mode: 'semaine', catId };
+  const p = plan(catId) || { techId: null };
+  return `<main>${sessionBody({ catId, p, mode: 'semaine' })}</main>${nav('semaine')}`;
+}
+function vLibre() {
+  S.ctx = { mode: 'libre', catId: S.libre && S.libre.catId };
+  const L0 = S.libre;
+  let h = '';
+  if (!L0 || !L0.techId) {
+    const cat = S.libreCat || '';
+    h += bar('Séance libre', true);
+    h += `<div class="sec" style="padding-top:8px"><h3>Catégorie</h3></div><div class="chips scroll">${D.cats.slice().sort(byOrder).map(c => `<button class="chip ${cat === c.id ? 'on' : ''}" data-act="libreCat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div>`;
+    if (cat === 'c-str' || (catOf(cat) && catOf(cat).domainId === 'd-str')) h += `<div class="sec"><h3>Armes</h3></div><div class="chips scroll">${[['poings', 'Poings'], ['pieds-poings', 'Pieds-poings']].map(([k, n]) => `<button class="chip ${S.libreArmes === k ? 'on' : ''}" data-act="libreArmes" data-id="${k}">${n}</button>`).join('')}</div>`;
+    h += `<div class="empty" style="padding-top:64px">${ic('dice', 40)}<button class="btn" data-act="libreGen">Générer une séance</button>${L0 && !L0.techId ? '<span class="small">Aucune technique ne correspond</span>' : ''}</div>`;
+    return `<main>${h}</main>${nav('semaine')}`;
+  }
+  return `<main>${sessionBody({ catId: L0.catId, p: L0, mode: 'libre' })}</main>${nav('semaine')}`;
+}
+function vLibreSaved(id) {
+  const s = D.libres.find(x => x.id === id); if (!s) return bar('Séance', true) + '<div class="empty">Séance introuvable</div>';
+  const t = get('techniques', s.techId); const v = s.variantId && get('variants', s.variantId);
+  const wu = s.warmupId && get('warmups', s.warmupId), th = s.themeId && get('themes', s.themeId);
+  const exs = (s.exIds || []).map(x => get('exercises', x)).filter(Boolean);
+  let h = bar(s.title || 'Séance libre', true, `<button class="ib" data-act="libreReopen" data-id="${s.id}" aria-label="Reprendre">${ic('refresh')}</button>`);
+  h += `<div class="pad"><div class="small mu">${esc(fmtDay(parseIso(s.date)))}${catOf(s.catId) ? ' · ' + esc(catOf(s.catId).name) : ''}</div></div><div class="list" style="padding-top:12px">`;
+  const kv = (k, val, href) => `<${href ? `a href="${href}"` : 'div'} class="row"><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(k)}</span><span class="t1">${val}</span></span>${href ? `<span class="chev">${ic('chev', 20)}</span>` : ''}</${href ? 'a' : 'div'}>`;
+  h += kv('Technique', t ? esc(t.name) : '—', t ? '#/tech/' + t.id : '');
+  h += kv('Variante', v ? esc(v.name) : '—');
+  h += kv(L('echauffements').replace(/s$/, ''), wu ? esc(wu.name || wu.text) : '—');
+  h += kv(L('exercices'), exs.length ? esc(exs.map(e => e.name).join(' · ')) : '—');
+  h += kv('Thème', th ? esc(th.name || th.text) : '—');
+  h += `</div>`;
+  return `<main>${h}</main>${nav('historique')}`;
+}
+
+/* ---------- Banque ---------- */
+function bankTabs(tab) {
+  const n = S.inbox.length;
+  const T = [['techniques', L('techniques')], ['exercices', L('exercices')], ['echauffements', L('echauffements')], ['themes', L('themes')], ['aclasser', L('aclasser')]];
+  return `<div class="tabs">${T.map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/banque/${k}" data-lp="label:${k}">${esc(t)}${k === 'aclasser' && n ? `<span class="badge">${n}</span>` : ''}</a>`).join('')}</div>`;
+}
+function swRow(kind, id, inner, opt = {}) {
+  const tag = opt.href ? `a href="${opt.href}"` : `button data-act="${opt.act || ''}" data-id="${id}"`;
+  const close = opt.href ? 'a' : 'button';
+  return `<div class="swrap" data-sitem="${id}"><div class="del">Supprimer</div><${tag} class="row" data-lp="${kind}:${id}" data-sw="${kind}:${id}">${inner}${opt.sort ? `<span class="handle" data-drag="1" aria-hidden="true">${ic('drag', 20)}</span>` : ''}</${close}></div>`;
+}
+function vBank(tab, path) {
+  let h = `<div class="top">${`<div class="bar"><h2>${esc(L('banque'))}</h2><button class="ib" data-go="#/recherche" aria-label="Rechercher">${ic('search')}</button></div>`}${bankTabs(tab)}</div>`;
+  let fab = '';
+  if (tab === 'techniques') {
+    const [dId, iId, yId] = path;
+    if (dId === 'a-completer') {
+      const L0 = D.techniques.filter(t => gaps(t).length).sort(byName);
+      h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<span>À compléter</span></div>`;
+      h += L0.length ? `<div class="list">${L0.map(t => swRow('tech', t.id, `<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc(techPath(t))}</span><span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${gaps(t).map(g => `<span class="badge warn">${g}</span>`).join('')}</span></span>`, { href: '#/tech/' + t.id })).join('')}</div>` : `<div class="empty">Rien à compléter</div>`;
+    } else if (!dId) {
+      const nG = D.techniques.filter(t => gaps(t).length).length;
+      const nI = S.inbox.length;
+      if (nG || nI) h += `<div style="padding:12px 16px 4px" class="chips">${nI ? `<a class="chip on" href="#/banque/aclasser">${esc(L('aclasser'))}<span class="n">${nI}</span></a>` : ''}${nG ? `<a class="chip" href="#/banque/techniques/a-completer">À compléter<span class="n">${nG}</span></a>` : ''}</div>`;
+      h += `<div class="list" data-sort="domains">${D.domains.slice().sort(byOrder).map(d => { const n = D.techniques.filter(t => t.domainId === d.id).length;
+        return swRow('domain', d.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(d.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}`, sort: true }); }).join('')}</div>`;
+      fab = `<button class="fab" data-act="addDomain" aria-label="Ajouter un domaine">${ic('plus')}</button>`;
+    } else if (!iId) {
+      const d = domOf(dId); if (!d) return vBank('techniques', []);
+      h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<span>${esc(d.name)}</span></div>`;
+      h += `<div class="list" data-sort="intentions">${D.intentions.slice().sort(byOrder).map(i => { const n = D.techniques.filter(t => t.domainId === d.id && t.intentionId === i.id).length;
+        return swRow('intention', i.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(i.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}`, sort: true }); }).join('')}</div>`;
+      fab = `<button class="fab" data-act="addIntention" aria-label="Ajouter une intention">${ic('plus')}</button>`;
+    } else if (!yId) {
+      const d = domOf(dId), i = get('intentions', iId); if (!d || !i) return vBank('techniques', []);
+      h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<span>${esc(i.name)}</span></div>`;
+      const ty = D.types.filter(y => y.domainId === d.id).sort(byOrder);
+      h += ty.length ? `<div class="list" data-sort="types">${ty.map(y => { const n = D.techniques.filter(t => t.typeId === y.id && t.intentionId === i.id).length;
+        return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}/${y.id}`, sort: true }); }).join('')}</div>` : `<div class="empty">Aucun type</div>`;
+      fab = `<button class="fab" data-act="addType" data-d="${d.id}" aria-label="Ajouter un type">${ic('plus')}</button>`;
+    } else {
+      const d = domOf(dId), i = get('intentions', iId), y = get('types', yId); if (!d || !i || !y) return vBank('techniques', []);
+      h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}/${i.id}">${esc(i.name)}</a>${ic('chev', 16)}<span>${esc(y.name)}</span></div>`;
+      const ts = D.techniques.filter(t => t.typeId === y.id && t.intentionId === i.id && t.domainId === d.id).sort(byOrder);
+      h += ts.length ? `<div class="list" data-sort="techniques">${ts.map(t => { const nv = techVariants(t.id).length; const f = firstFile(t.id);
+        return swRow('tech', t.id, `${f ? thumbHtml(f) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${nv} variante${nv > 1 ? 's' : ''}</span></span>`, { href: '#/tech/' + t.id, sort: true }); }).join('')}</div>` : `<div class="empty">Aucune technique</div>`;
+      fab = `<button class="fab" data-act="addTech" data-d="${d.id}" data-i="${i.id}" data-y="${y.id}">${ic('plus')}Technique</button>`;
+    }
+  } else if (tab === 'exercices') {
+    h += groupedList(D.exercises, 'ex', e => `${e.fileId ? thumbHtml(e.fileId) : `<span class="ico">${ic('target', 20)}</span>`}<span class="tt"><span class="t1">${esc(e.name)}</span><span class="t2">${esc((e.techIds || []).map(id => (get('techniques', id) || {}).name).filter(Boolean).join(' · ') || e.text || '')}</span></span>`);
+    fab = `<button class="fab" data-act="addEx">${ic('plus')}Exercice</button>`;
+  } else if (tab === 'echauffements') {
+    h += groupedList(D.warmups, 'warm', w => `<span class="ico">${ic('flame', 20)}</span><span class="tt"><span class="t1">${esc(w.name || w.text)}</span>${w.name && w.text ? `<span class="t2">${esc(w.text)}</span>` : ''}</span>`);
+    fab = `<button class="fab" data-act="addWarm">${ic('plus')}${esc(L('echauffements').replace(/s$/, ''))}</button>`;
+  } else if (tab === 'themes') {
+    h += groupedList(D.themes, 'theme', w => `<span class="ico">${ic('note', 20)}</span><span class="tt"><span class="t1">${esc(w.name || w.text)}</span>${w.name && w.text ? `<span class="t2">${esc(w.text)}</span>` : ''}</span>`);
+    fab = `<button class="fab" data-act="addTheme">${ic('plus')}${esc(L('themes').replace(/s$/, ''))}</button>`;
+  } else if (tab === 'aclasser') {
+    if (!CONN.url) h += `<div class="empty">${ic('cloud', 40)}<span>Drive non connecté</span><a class="btn tonal" href="#/reglages">Connecter le Drive</a></div>`;
+    else if (!S.inbox.length) h += `<div class="empty">${S.syncing ? '<span class="spin"></span>' : ''}Tout est classé<button class="btn ghost" data-act="refreshDrive">${ic('refresh', 20)}Actualiser</button></div>`;
+    else {
+      const groups = {}; S.inbox.forEach(f => { const g = f.path.join(' › ') || 'Dossier principal'; (groups[g] = groups[g] || []).push(f); });
+      h += `<div style="display:flex;justify-content:flex-end;padding:8px 8px 0"><button class="ib" data-act="refreshDrive" aria-label="Actualiser">${ic('refresh', 22)}</button></div>`;
+      Object.keys(groups).sort().forEach(g => {
+        h += `<div class="sec" style="padding-top:8px"><h3>${esc(g)}</h3><span class="small mu">${groups[g].length}</span></div><div class="list">${groups[g].map(f => `<button class="row" data-act="classify" data-id="${esc(f.id)}">${thumbHtml(f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(f.name)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`).join('')}</div>`;
+      });
+    }
+  }
+  return `<main>${h}</main>${fab}${nav('banque')}`;
+}
+function groupedList(items, kind, rowFn) {
+  if (!items.length) return `<div class="empty">Aucun élément</div>`;
+  const out = []; const groups = D.domains.slice().sort(byOrder).map(d => ({ d, L: items.filter(x => x.domainId === d.id) }));
+  groups.push({ d: { name: 'Toutes catégories' }, L: items.filter(x => !x.domainId || !domOf(x.domainId)) });
+  groups.forEach(g => { if (!g.L.length) return; out.push(`<div class="sec"><h3>${esc(g.d.name)}</h3><span class="small mu">${g.L.length}</span></div><div class="list">${g.L.slice().sort(byName).map(x => swRow(kind, x.id, rowFn(x), { act: 'edit-' + kind })).join('')}</div>`); });
+  return out.join('');
+}
+
+/* ---------- Technique ---------- */
+function vTech(id) {
+  const t = get('techniques', id); if (!t) return bar('Technique', true) + '<div class="empty">Technique introuvable</div>';
+  const vars = techVariants(t.id); const vf = vars.find(v => v.fileId);
+  let h = heroHtml(vf && vf.fileId, null, 'techMenu');
+  const g = gaps(t);
+  h += `<div style="padding:16px 20px 4px;display:flex;flex-direction:column;gap:6px"><span class="small" style="color:var(--ac);font-weight:500">${esc(techPath(t))}</span><h1 class="h1" style="font-size:26px;font-weight:500" data-lp="tech:${t.id}">${esc(t.name)}</h1>${g.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px">${g.map(x => `<span class="badge warn">${x}</span>`).join('')}</div>` : ''}</div>`;
+  const d = domOf(t.domainId);
+  if (d && (d.id === 'd-str' || d.id === 'd-sho' || t.armes)) {
+    h += `<div class="sec"><h3>Armes</h3>${t.armes ? `<span class="small mu">${esc(disciplinesOf(t))}</span>` : ''}</div><div class="chips scroll">${ARMES.map(([k, n]) => `<button class="chip ${t.armes === k ? 'on' : ''}" data-act="setArmes" data-id="${t.id}" data-v="${k}">${n}</button>`).join('')}</div>`;
+  }
+  h += `<div class="sec"><h3>Variantes</h3><button class="lk" data-act="addVariant" data-id="${t.id}">Ajouter</button></div>`;
+  h += vars.length ? `<div class="list" data-sort="variants">${vars.map(v => swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(v.name)}</span>${v.notes ? `<span class="t2">${esc(v.notes)}</span>` : ''}</span>`, { act: 'openVariant', sort: true })).join('')}</div>` : `<div class="pad small mu">Aucune variante</div>`;
+  const links = techLinks(t.id);
+  h += `<div class="sec"><h3>Techniques liées</h3><button class="lk" data-act="addLink" data-id="${t.id}">Ajouter</button></div>`;
+  h += links.length ? `<div class="list">${links.map(x => swRow('link', x.l.id, `<span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(x.label)}</span><span class="t1">${esc(x.t.name)}</span></span><span class="chev">${ic('chev', 20)}</span>`, { href: '#/tech/' + x.t.id })).join('')}</div>` : `<div class="pad small mu">Aucune technique liée</div>`;
+  const fam = family(t);
+  if (fam.length) h += `<div class="sec"><h3>Famille ${esc(t.name)}</h3><span class="small mu">${fam.length}</span></div><div class="list">${fam.map(f => `<a class="row" href="#/tech/${f.id}"><span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(techPath(f))}</span><span class="t2">${techVariants(f.id).length} variante(s)</span></span><span class="chev">${ic('chev', 20)}</span></a>`).join('')}</div>`;
+  const exs = techExercises(t.id);
+  h += `<div class="sec"><h3>${esc(L('exercices'))}</h3><button class="lk" data-act="addEx" data-tech="${t.id}">Ajouter</button></div>`;
+  h += exs.length ? `<div class="list">${exs.map(e => swRow('ex', e.id, `${e.fileId ? thumbHtml(e.fileId) : `<span class="ico">${ic('target', 20)}</span>`}<span class="tt"><span class="t1">${esc(e.name)}</span>${e.text ? `<span class="t2">${esc(e.text)}</span>` : ''}</span>`, { act: 'edit-ex' })).join('')}</div>` : `<div class="pad small mu">Aucun exercice</div>`;
+  h += `<div style="height:24px"></div>`;
+  return `<main>${h}</main>${nav('banque')}`;
+}
+
+/* ---------- Historique ---------- */
+function vHist(tab) {
+  let h = `<div class="top"><div class="bar"><h2>${esc(L('historique'))}</h2></div><div class="tabs">${[['semaines', 'Semaines'], ['libres', 'Séances libres'], ['annee', 'Cette année']].map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/historique/${k}">${t}</a>`).join('')}</div></div>`;
+  if (tab === 'semaines') {
+    const byWeek = {}; Object.entries(D.plans).forEach(([k, p]) => { const [cid, wk] = k.split('|'); if (!p.techId) return; (byWeek[wk] = byWeek[wk] || []).push({ cid, p }); });
+    const wks = Object.keys(byWeek).sort().reverse();
+    if (!wks.length) h += `<div class="empty">Aucune séance</div>`;
+    wks.forEach(wk => {
+      const m = parseIso(wk); const e = new Date(m); e.setDate(e.getDate() + 6);
+      h += `<div class="sec"><h3>Semaine du ${m.getDate()} ${MONTHS[m.getMonth()]}${wk === weekKey() ? ' · En cours' : ''}</h3></div><div class="list">`;
+      byWeek[wk].sort((a, b) => ((catOf(a.cid) || {}).order || 0) - ((catOf(b.cid) || {}).order || 0)).forEach(({ cid, p }) => {
+        const t = get('techniques', p.techId), v = p.variantId && get('variants', p.variantId), c = catOf(cid);
+        h += `<a class="row" href="${t ? '#/tech/' + t.id : '#/historique'}"><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(c ? c.name : '')}</span><span class="t1">${esc(t ? t.name : 'Technique supprimée')}</span>${v ? `<span class="t2">${esc(v.name)}</span>` : ''}</span><span class="chev">${ic('chev', 20)}</span></a>`;
+      });
+      h += `</div>`;
+    });
+  } else if (tab === 'libres') {
+    const L0 = D.libres.slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+    h += L0.length ? `<div class="list" style="padding-top:8px">${L0.map(s => { const t = get('techniques', s.techId); return swRow('libre', s.id, `<span class="tt"><span class="t1">${esc(s.title || 'Séance libre')}</span><span class="t2">${esc(fmtDay(parseIso(s.date)))}${t ? ' · ' + esc(t.name) : ''}</span></span><span class="chev">${ic('chev', 20)}</span>`, { href: '#/hist-libre/' + s.id }); }).join('')}</div>` : `<div class="empty">Aucune séance libre</div>`;
+  } else {
+    const y = String(new Date().getFullYear());
+    h += `<div class="year">`;
+    D.cats.slice().sort(byOrder).forEach(c => {
+      const cnt = {}; Object.entries(D.plans).forEach(([k, p]) => { const [cid, wk] = k.split('|'); if (cid === c.id && p.techId && wk.startsWith(y)) cnt[p.techId] = (cnt[p.techId] || 0) + 1; });
+      const ids = Object.keys(cnt);
+      const total = candidates(c.id).length;
+      h += `<div class="sec"><h3>${esc(c.name)}</h3><span class="small mu">${ids.length} / ${total} technique${total > 1 ? 's' : ''}</span></div>`;
+      h += ids.length ? `<div class="list">${ids.sort((a, b) => cnt[b] - cnt[a]).map(id => { const t = get('techniques', id); return `<a class="row" href="${t ? '#/tech/' + id : '#/historique/annee'}"><span class="tt"><span class="t1">${esc(t ? t.name : 'Technique supprimée')}</span></span><span class="ct">${cnt[id]} sem.</span></a>`; }).join('')}</div>` : `<div class="pad small mu">Rien cette année</div>`;
+    });
+    h += `</div>`;
+  }
+  return `<main>${h}</main>${nav('historique')}`;
+}
+
+/* ---------- Recherche ---------- */
+function vSearch() {
+  const q = S.q || ''; const n = norm(q);
+  let h = `<div class="top"><div class="bar" style="gap:0"><button class="ib" data-act="back" aria-label="Retour">${ic('back')}</button><input id="q" type="search" placeholder="Rechercher" value="${esc(q)}" autocomplete="off" style="flex:1;border:0;background:transparent;padding:12px 8px;font-size:18px">${q ? `<button class="ib" data-act="clearQ" aria-label="Effacer">${ic('close')}</button>` : ''}</div><div style="height:1px;background:var(--ln)"></div></div><div id="res">${searchResults(n)}</div>`;
+  return `<main>${h}</main>`;
+}
+function searchResults(n) {
+  if (!n) return '';
+  const m = s => norm(s).includes(n); let h = '';
+  const sec = (title, rows) => rows.length ? `<div class="sec"><h3>${title}</h3><span class="small mu">${rows.length}</span></div><div class="list">${rows.join('')}</div>` : '';
+  const T = D.techniques.filter(t => m(t.name) || m(techPath(t))).sort(byName).slice(0, 40);
+  h += sec(esc(L('techniques')), T.map(t => `<a class="row" href="#/tech/${t.id}">${firstFile(t.id) ? thumbHtml(firstFile(t.id)) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc(techPath(t))}</span></span></a>`));
+  const V = D.variants.filter(v => m(v.name) || m(v.notes)).slice(0, 40);
+  h += sec('Variantes', V.map(v => { const t = get('techniques', v.techId); return `<a class="row" href="#/tech/${v.techId}">${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(v.name)}</span><span class="t2">${esc(t ? t.name : '')}</span></span></a>`; }));
+  const E = D.exercises.filter(e => m(e.name) || m(e.text)).slice(0, 40);
+  h += sec(esc(L('exercices')), E.map(e => `<button class="row" data-act="edit-ex" data-id="${e.id}"><span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(e.name)}</span>${e.text ? `<span class="t2">${esc(e.text)}</span>` : ''}</span></button>`));
+  const W = D.warmups.filter(e => m(e.name) || m(e.text)).slice(0, 40);
+  h += sec(esc(L('echauffements')), W.map(e => `<button class="row" data-act="edit-warm" data-id="${e.id}"><span class="ico">${ic('flame', 20)}</span><span class="tt"><span class="t1">${esc(e.name || e.text)}</span></span></button>`));
+  const Th = D.themes.filter(e => m(e.name) || m(e.text)).slice(0, 40);
+  h += sec(esc(L('themes')), Th.map(e => `<button class="row" data-act="edit-theme" data-id="${e.id}"><span class="ico">${ic('note', 20)}</span><span class="tt"><span class="t1">${esc(e.name || e.text)}</span></span></button>`));
+  return h || `<div class="empty">Aucun résultat</div>`;
+}
+
+/* ---------- Réglages ---------- */
+function vSettings() {
+  let h = bar('Réglages', true);
+  h += `<div class="sec"><h3>Appli</h3></div><div class="field"><label for="appName">Nom de l’appli</label><input id="appName" data-set="appName" value="${esc(D.settings.appName)}"></div>`;
+  h += `<div class="sec"><h3>Planning de la semaine</h3></div><div class="list">`;
+  [1, 2, 3, 4, 5, 6, 0].forEach(dow => {
+    const w = D.settings.week.find(x => x.dow === dow);
+    const val = !w ? 'repos' : w.fixed ? 'fixe' : w.catId;
+    h += `<div class="row" style="gap:12px"><span style="width:96px;font-size:16px">${DAYS[dow]}</span><select data-week="${dow}" style="flex:1">${D.cats.slice().sort(byOrder).map(c => `<option value="${c.id}" ${val === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="fixe" ${val === 'fixe' ? 'selected' : ''}>${esc(w && w.fixed ? w.fixed : 'Séance fixe')}</option><option value="repos" ${val === 'repos' ? 'selected' : ''}>Repos</option></select></div>`;
+  });
+  h += `</div>`;
+  D.settings.week.filter(w => w.fixed).forEach(w => {
+    h += `<div class="field"><label>${DAYS[w.dow]} : nom</label><input data-fixname="${w.dow}" value="${esc(w.fixed)}"></div><div class="field"><label>${DAYS[w.dow]} : déroulé</label><textarea data-fixtext="${w.dow}" rows="3">${esc(w.text || '')}</textarea></div>`;
+  });
+  h += `<div class="sec"><h3>Catégories de séance</h3><button class="lk" data-act="addCat">Ajouter</button></div><div class="list" data-sort="cats">${D.cats.slice().sort(byOrder).map(c => swRow('cat', c.id, `<span class="tt"><span class="t1">${esc(c.name)}</span><span class="t2">${esc((domOf(c.domainId) || {}).name || '')}</span></span>`, { act: 'editCat', sort: true })).join('')}</div>`;
+  h += `<div class="sec"><h3>Google Drive</h3></div>`;
+  h += `<div class="pad"><div class="status">${CONN.url ? `<span class="dot ${S.online ? 'ok' : ''}"></span>${S.online ? 'Connecté' : S.syncing ? 'Connexion…' : 'Hors ligne'}${S.lastSync ? `<span class="mu">· ${new Date(S.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>` : ''}` : '<span class="dot"></span>Non connecté'}</div>${S.err && CONN.url ? `<div class="small" style="color:var(--err);margin-top:6px">${esc(S.err)}</div>` : ''}</div>`;
+  h += `<div class="field"><label for="cUrl">Adresse du serveur</label><input id="cUrl" value="${esc(CONN.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+  <div class="field"><label for="cKey">Clé</label><input id="cKey" value="${esc(CONN.key)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+  <div class="pad" style="display:flex;gap:12px;padding-top:8px"><button class="btn" data-act="connect">${CONN.url ? 'Reconnecter' : 'Connecter'}</button>${CONN.url ? `<button class="btn ghost" data-act="disconnect">Déconnecter</button>` : ''}</div>`;
+  h += `<div class="sec"><h3>Sauvegarde</h3></div><div class="pad" style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn ghost" data-act="exportData">Exporter</button><button class="btn ghost" data-act="importData">Importer</button></div>`;
+  h += `<div class="pad xs mu" style="padding-top:32px;padding-bottom:24px;text-align:center">${esc(D.settings.appName)} · version ${APP_V}</div>`;
+  return `<main>${h}</main>`;
+}
+
+/* ================= Feuilles (bottom sheets) ================= */
+let SHEET = null;
+function openSheet(o) {
+  closeSheet(true);
+  const layer = $('#layer');
+  layer.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${o.cls || ''}" role="dialog" aria-modal="true"><div class="grab"></div>${o.title ? `<div class="sh"><h4>${esc(o.title)}</h4><button class="ib" data-act="closeSheet" aria-label="Fermer">${ic('close')}</button></div>` : ''}<div class="sb">${o.body}</div>${o.foot ? `<div class="sf">${o.foot}</div>` : ''}</div>`;
+  SHEET = o; requestAnimationFrame(() => { $('.scrim').classList.add('show'); $('.sheet').classList.add('show'); });
+  const f = layer.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 280);
+  if (o.onOpen) o.onOpen(layer);
+}
+function closeSheet(now) {
+  const layer = $('#layer'); if (!layer.innerHTML) return; SHEET = null;
+  if (now === true) { layer.innerHTML = ''; return; }
+  const s = layer.querySelector('.sheet'), sc = layer.querySelector('.scrim'); if (s) s.classList.remove('show'); if (sc) sc.classList.remove('show');
+  setTimeout(() => { if (!SHEET) layer.innerHTML = ''; }, 220);
+}
+function menu(title, items) {
+  openSheet({ title, cls: 'menu', body: `<div class="list">${items.map((it, i) => `<button class="row ${it.red ? 'red' : ''}" data-act="menuPick" data-i="${i}">${it.icon ? `<span style="color:${it.red ? 'var(--err)' : 'var(--mu)'}">${ic(it.icon, 22)}</span>` : ''}<span class="tt"><span class="t1">${esc(it.label)}</span>${it.sub ? `<span class="t2">${esc(it.sub)}</span>` : ''}</span></button>`).join('')}</div>`, items });
+}
+function prompt2(title, value, onOk, opt = {}) {
+  openSheet({ title, body: `<div class="field">${opt.multi ? `<textarea id="pIn" autofocus rows="4">${esc(value || '')}</textarea>` : `<input id="pIn" autofocus value="${esc(value || '')}" ${opt.placeholder ? `placeholder="${esc(opt.placeholder)}"` : ''}>`}</div>`,
+    foot: `<button class="btn ghost" data-act="closeSheet">Annuler</button><button class="btn" data-act="promptOk">${esc(opt.ok || 'Valider')}</button>`, onOk });
+}
+function confirm2(title, sub, okLabel, fn) {
+  openSheet({ title, body: sub ? `<div class="pad" style="padding:0 24px 8px;color:var(--mu);line-height:1.5">${esc(sub)}</div>` : '', foot: `<button class="btn ghost" data-act="closeSheet">Annuler</button><button class="btn danger" data-act="promptOk">${esc(okLabel)}</button>`, onOk: fn });
+}
+function playSheet(fileId, title) {
+  openSheet({ title, body: `<iframe class="vid" src="${previewUrl(fileId)}" allow="autoplay; fullscreen" allowfullscreen></iframe>` });
+}
+// Choisir une technique dans une liste avec recherche
+function pickTech(title, onPick, opt = {}) { // opt.onCancel
+  const list = q => { const n = norm(q); let L0 = D.techniques.filter(t => !opt.exclude || !opt.exclude.includes(t.id)); if (opt.domainId) L0 = L0.filter(t => t.domainId === opt.domainId);
+    if (n) L0 = L0.filter(t => norm(t.name).includes(n) || norm(techPath(t)).includes(n));
+    return L0.sort(byName).slice(0, 80).map(t => `<button class="row" data-act="pickT" data-id="${t.id}"><span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc(techPath(t))}</span></span></button>`).join('') || `<div class="empty">Aucune technique</div>`; };
+  openSheet({ title, body: `<div class="field" style="padding-top:0"><input id="ptq" placeholder="Rechercher" autocomplete="off"></div><div class="list" id="ptl">${list('')}</div>`, onPickT: onPick, onClose: opt.onCancel, onOpen: l => { l.querySelector('#ptq').addEventListener('input', e => { l.querySelector('#ptl').innerHTML = list(e.target.value); }); } });
+}
+function pickMany(title, all, selected, onDone, labelFn, onCancel) {
+  const sel = new Set(selected || []);
+  const draw = () => all.map(x => `<button class="pick" data-act="pmToggle" data-id="${x.id}"><span class="check ${sel.has(x.id) ? 'on' : ''}">${sel.has(x.id) ? ic('check', 16) : ''}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">${labelFn(x)}</span></button>`).join('') || `<div class="empty">Aucun élément</div>`;
+  openSheet({ title, body: `<div class="list" id="pml">${draw()}</div>`, foot: `<button class="btn" data-act="pmDone">Valider</button>`, pm: { sel, draw, onDone }, onClose: onCancel });
+}
+
+/* ---------- Formulaires ---------- */
+function domainSelect(id, val, allowNone) {
+  return `<select id="${id}">${allowNone ? `<option value="">Toutes catégories</option>` : ''}${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${val === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`;
+}
+function techChips(ids) { return (ids || []).map(id => get('techniques', id)).filter(Boolean).map(t => `<span class="chip on" style="height:32px">${esc(t.name)}</span>`).join('') || '<span class="small mu">Aucune</span>'; }
+function exChips(ids) { return (ids || []).map(id => get('exercises', id)).filter(Boolean).map(t => `<span class="chip on" style="height:32px">${esc(t.name)}</span>`).join('') || '<span class="small mu">Aucun</span>'; }
+function readForm() {
+  const F = SHEET && SHEET.form; if (!F) return;
+  const map = { fName: 'name', fText: 'text', fDom: 'domainId', fNotes: 'notes' };
+  Object.entries(map).forEach(([id, k]) => { const el = $('#' + id); if (el) F.v[k] = el.value; });
+}
+const delBtn = F => F.isNew ? '' : `<button class="btn ghost" data-act="delCurrent" style="margin-right:auto;color:var(--err)">Supprimer</button>`;
+const vidBox = id => `<iframe class="vid" style="border-radius:12px" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+function exerciseForm(e, preset, F) {
+  if (!F) {
+    const isNew = !e; const pt = preset && preset.tech ? get('techniques', preset.tech) : null;
+    const item = e || { id: uid(), name: '', text: '', techIds: pt ? [pt.id] : [], domainId: pt ? pt.domainId : D.domains[0].id, fileId: null };
+    F = { kind: 'ex', coll: 'exercises', item, isNew, v: { name: item.name, text: item.text || '', domainId: item.domainId, techIds: (item.techIds || []).slice(), fileId: item.fileId || null } };
+    F.commit = () => { const name = F.v.name.trim(); if (!name) return false; Object.assign(F.item, { name, text: F.v.text.trim(), domainId: F.v.domainId, techIds: F.v.techIds, fileId: F.v.fileId }); return true; };
+  }
+  const v = F.v;
+  openSheet({ title: F.isNew ? 'Nouvel exercice' : 'Exercice', form: F, rebuild: () => exerciseForm(null, null, F),
+    body: `<div class="field"><label for="fName">Nom</label><input id="fName" value="${esc(v.name)}" ${F.isNew && !v.name ? 'autofocus' : ''}></div>
+    <div class="field"><label for="fText">Description</label><textarea id="fText" rows="3">${esc(v.text)}</textarea></div>
+    <div class="field"><label for="fDom">Domaine</label>${domainSelect('fDom', v.domainId)}</div>
+    <div class="field"><label>Techniques reliées</label><div class="chips">${techChips(v.techIds)}</div><button class="btn ghost" data-act="fTechs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>
+    <div class="field"><label>Vidéo</label>${v.fileId ? vidBox(v.fileId) + `<div style="display:flex;gap:8px"><button class="btn ghost" data-act="fFile" style="height:40px">Changer</button><button class="btn ghost" data-act="fNoFile" style="height:40px">Retirer</button></div>` : `<button class="btn ghost" data-act="fFile" style="align-self:flex-start;height:40px">${ic('video', 18)}Choisir une vidéo</button>`}</div>`,
+    foot: `${delBtn(F)}<button class="btn" data-act="formOk">Enregistrer</button>` });
+}
+function textItemForm(kind, e, F) {
+  const lab = kind === 'warm' ? L('echauffements').replace(/s$/, '') : L('themes').replace(/s$/, '');
+  if (!F) {
+    const isNew = !e; const item = e || { id: uid(), name: '', text: '', domainId: '', techIds: [], exIds: [] };
+    F = { kind, coll: kind === 'warm' ? 'warmups' : 'themes', item, isNew, v: { name: item.name || '', text: item.text || '', domainId: item.domainId || '', techIds: (item.techIds || []).slice(), exIds: (item.exIds || []).slice() } };
+    F.commit = () => { const name = F.v.name.trim(), text = F.v.text.trim(); if (!name && !text) return false; Object.assign(F.item, { name, text, domainId: F.v.domainId, techIds: F.v.techIds, exIds: F.v.exIds }); return true; };
+  }
+  const v = F.v;
+  const linkField = kind === 'warm'
+    ? `<div class="field"><label>Techniques reliées (facultatif)</label><div class="chips">${techChips(v.techIds)}</div><button class="btn ghost" data-act="fTechs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`
+    : `<div class="field"><label>Exercices reliés (facultatif)</label><div class="chips">${exChips(v.exIds)}</div><button class="btn ghost" data-act="fExs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`;
+  openSheet({ title: F.isNew ? (kind === 'warm' ? 'Nouvel ' : 'Nouveau ') + lab.toLowerCase() : lab, form: F, rebuild: () => textItemForm(kind, null, F),
+    body: `<div class="field"><label for="fName">Titre</label><input id="fName" value="${esc(v.name)}" ${F.isNew && !v.name ? 'autofocus' : ''}></div>
+    <div class="field"><label for="fText">Contenu</label><textarea id="fText" rows="5">${esc(v.text)}</textarea></div>
+    <div class="field"><label for="fDom">Catégorie</label>${domainSelect('fDom', v.domainId, true)}</div>${linkField}`,
+    foot: `${delBtn(F)}<button class="btn" data-act="formOk">Enregistrer</button>` });
+}
+function variantForm(techId, e, F) {
+  if (!F) {
+    const isNew = !e; const item = e || { id: uid(), techId, name: '', notes: '', fileId: null, order: techVariants(techId).length };
+    F = { kind: 'variant', coll: 'variants', item, isNew, v: { name: item.name, notes: item.notes || '', fileId: item.fileId || null } };
+    F.commit = () => { const name = F.v.name.trim(); if (!name) return false; Object.assign(F.item, { name, notes: F.v.notes.trim(), fileId: F.v.fileId }); return true; };
+  }
+  const v = F.v;
+  openSheet({ title: F.isNew ? 'Nouvelle variante' : 'Variante', form: F, rebuild: () => variantForm(null, null, F),
+    body: `<div class="field"><label for="fName">Nom</label><input id="fName" value="${esc(v.name)}" ${F.isNew && !v.name ? 'autofocus' : ''}></div>
+    <div class="field"><label>Vidéo</label>${v.fileId ? vidBox(v.fileId) + `<div style="display:flex;gap:8px"><button class="btn ghost" data-act="fFile" style="height:40px">Changer</button><button class="btn ghost" data-act="fNoFile" style="height:40px">Retirer</button></div>` : `<button class="btn ghost" data-act="fFile" style="align-self:flex-start;height:40px">${ic('video', 18)}Choisir une vidéo</button>`}</div>
+    <div class="field"><label for="fNotes">Notes (facultatif)</label><textarea id="fNotes" rows="2">${esc(v.notes)}</textarea></div>`,
+    foot: `${delBtn(F)}<button class="btn" data-act="formOk">Enregistrer</button>` });
+}
+function pickInboxFile(onPick, onCancel) {
+  if (!CONN.url) { toast('Connecte d’abord le Drive'); return; }
+  const rows = S.inbox.map(f => `<button class="row" data-act="pickFile" data-id="${esc(f.id)}">${thumbHtml(f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(f.name)}</span><span class="t2">${esc(f.path.join(' › '))}</span></span></button>`).join('');
+  openSheet({ title: L('aclasser'), body: rows ? `<div class="list">${rows}</div>` : `<div class="empty">Aucune vidéo à classer</div>`, onPickFile: onPick, onClose: onCancel });
+}
+// Classer une vidéo
+function classifyForm(fileId, st) {
+  const f = S.inbox.find(x => x.id === fileId); if (!f) return;
+  if (!st) {
+    const guessD = D.domains.find(d => norm(d.name) === norm(f.path[0] || '')) || D.domains.slice().sort(byOrder)[0];
+    st = { kind: 'variant', d: guessD.id, i: D.intentions.slice().sort(byOrder)[0].id, y: null, t: '', newT: '', vName: f.name.replace(/\.[a-z0-9]{2,4}$/i, ''), techIds: [] };
+    if (f.path.length >= 2) { const i = D.intentions.find(x => norm(x.name) === norm(f.path[1])); if (i) st.i = i.id; }
+    if (f.path.length >= 3) { const y = D.types.find(x => x.domainId === st.d && norm(x.name) === norm(f.path[2])); if (y) st.y = y.id; }
+    if (f.path.length >= 4) { const t = D.techniques.find(x => x.domainId === st.d && x.typeId === st.y && x.intentionId === st.i && norm(x.name) === norm(f.path[3])); if (t) st.t = t.id; else { st.t = 'new'; st.newT = f.path[3]; } }
+  }
+  const draw = () => {
+    const types = D.types.filter(y => y.domainId === st.d).sort(byOrder); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
+    const techs = D.techniques.filter(t => t.domainId === st.d && t.intentionId === st.i && t.typeId === st.y).sort(byName);
+    if (st.t && st.t !== 'new' && !techs.find(t => t.id === st.t)) st.t = '';
+    if (!st.t) st.t = techs.length ? techs[0].id : 'new';
+    let h = `<div class="field" style="padding-top:0"><div class="seg"><button class="${st.kind === 'variant' ? 'on' : ''}" data-act="cfKind" data-v="variant">Technique</button><button class="${st.kind === 'ex' ? 'on' : ''}" data-act="cfKind" data-v="ex">Exercice</button></div></div>
+      <div class="field"><label for="cfD">Domaine</label><select id="cfD" data-cf="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
+    if (st.kind === 'variant') {
+      h += `<div class="field"><label for="cfI">Intention</label><select id="cfI" data-cf="i">${D.intentions.slice().sort(byOrder).map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="cfY">Type</label><select id="cfY" data-cf="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="cfT">Technique</label><select id="cfT" data-cf="t">${techs.map(t => `<option value="${t.id}" ${st.t === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}<option value="new" ${st.t === 'new' ? 'selected' : ''}>Nouvelle technique…</option></select></div>
+      ${st.t === 'new' ? `<div class="field"><label for="cfNT">Nom de la technique</label><input id="cfNT" data-cfi="newT" value="${esc(st.newT)}" placeholder="Anaconda choke"></div>` : ''}
+      <div class="field"><label for="cfV">Nom de la variante</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>`;
+    } else {
+      h += `<div class="field"><label for="cfV">Nom de l’exercice</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
+      <div class="field"><label>Techniques reliées</label><div class="chips">${techChips(st.techIds)}</div><button class="btn ghost" data-act="cfTechs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`;
+    }
+    return h;
+  };
+  openSheet({ title: 'Classer la vidéo', body: `${vidBox(fileId).replace('border-radius:12px', 'border-radius:0')}<div id="cfBody" style="padding-top:16px">${draw()}</div>`, foot: `<button class="btn" data-act="cfOk">Classer</button>`, cf: { st, draw, fileId } });
+}
+
+/* ================= Actions ================= */
+const ACT = {
+  back() { if (history.length > 1) history.back(); else location.hash = '#/semaine'; },
+  closeSheet() { const o = SHEET; closeSheet(o && o.onClose ? true : undefined); if (o && o.onClose) o.onClose(); },
+  menuPick(el) { const it = SHEET.items[+el.dataset.i]; closeSheet(true); it.fn(); },
+  promptOk() { const o = SHEET; const v = $('#pIn') ? $('#pIn').value.trim() : true; if ($('#pIn') && !v) { $('#pIn').focus(); return; } closeSheet(); o.onOk(v); },
+  pickT(el) { const fn = SHEET.onPickT; closeSheet(true); fn(get('techniques', el.dataset.id)); },
+  pickFile(el) { const fn = SHEET.onPickFile; fn(el.dataset.id); },
+  pmToggle(el) { const pm = SHEET.pm; const id = el.dataset.id; pm.sel.has(id) ? pm.sel.delete(id) : pm.sel.add(id); haptic(); $('#pml').innerHTML = pm.draw(); },
+  pmDone() { const pm = SHEET.pm; pm.onDone([...pm.sel]); },
+  playHero(el) { const hero = $('#hero'); if (!hero) return; hero.querySelector('.play').remove(); const img = hero.querySelector('img'); if (img) img.remove(); hero.insertAdjacentHTML('beforeend', `<iframe src="${previewUrl(el.dataset.file)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`); },
+  // Semaine / séance
+  newTech(el) {
+    const catId = el.dataset.cat || (S.ctx && S.ctx.catId); const cur = D.cycles[catId]; const ex = cur ? [cur.techId] : [];
+    let prop = proposeTech(catId, null, ex, true);
+    const show = () => {
+      const c = catOf(catId);
+      const body = prop ? `<div class="idea" style="margin:0 16px 8px;flex-direction:column;gap:6px"><span class="small" style="color:var(--ac);font-weight:500">${esc(techPath(prop))}</span><span style="font-size:22px;font-weight:500">${esc(prop.name)}</span><span class="small mu">${techVariants(prop.id).length} variante(s) · ${lastUsed(prop.id) ? 'vue la semaine du ' + esc(fmtShort(parseIso(lastUsed(prop.id)))) : 'jamais travaillée'}</span></div>`
+        : `<div class="empty">Aucune technique dans ${esc(c ? (domOf(c.domainId) || {}).name || c.name : 'la banque')}</div>`;
+      openSheet({ title: 'Nouvelle technique', body: body + `<div class="list"><button class="row" data-act="ntOther"><span style="color:var(--mu)">${ic('refresh', 22)}</span><span class="tt"><span class="t1">Autre idée</span></span></button><button class="row" data-act="ntPick"><span style="color:var(--mu)">${ic('search', 22)}</span><span class="tt"><span class="t1">Choisir dans la banque</span></span></button></div>`,
+        foot: prop ? `<button class="btn" data-act="ntOk">Travailler cette technique</button>` : '', nt: { catId, get prop() { return prop; }, other() { const n = proposeTech(catId, null, ex.concat(prop ? [prop.id] : []), true) || prop; prop = n; show(); }, pick() { pickTech('Choisir une technique', t => { prop = t; show(); }, { domainId: c && c.domainId }); } } });
+    };
+    show();
+  },
+  ntOther() { SHEET.nt.other(); }, ntPick() { SHEET.nt.pick(); },
+  ntOk() { const nt = SHEET.nt; closeSheet(); startCycle(nt.catId, nt.prop.id); if (!location.hash.startsWith('#/seance')) location.hash = '#/seance/' + nt.catId; toast('Nouvelle technique en cours'); },
+  sessMenu() { const catId = S.ctx.catId; menu(null, [{ label: 'Nouvelle technique', icon: 'refresh', fn: () => ACT.newTech({ dataset: { cat: catId } }) }, { label: 'Voir la technique', icon: 'bank', fn: () => { const p = plan(catId); if (p && p.techId) location.hash = '#/tech/' + p.techId; } }, { label: 'Arrêter cette technique', icon: 'close', red: true, fn: () => confirm2('Arrêter la technique en cours ?', 'Elle reste dans la banque et dans l’historique.', 'Arrêter', () => { delete D.cycles[catId]; delete D.plans[catId + '|' + weekKey()]; save(); }) }]); },
+  pickVar(el) { const p = curPlan(); if (!p) return; p.variantId = p.variantId === el.dataset.id ? null : el.dataset.id; haptic(); commitPlan(); },
+  pickEx(el) { const p = curPlan(); if (!p) return; const id = el.dataset.id; p.exIds = p.exIds || []; const i = p.exIds.indexOf(id); i >= 0 ? p.exIds.splice(i, 1) : p.exIds.push(id); haptic(); commitPlan(); },
+  otherWarm() { const p = curPlan(); if (!p) return; const w = proposeWarmup(S.ctx.catId, p.techId, p.warmupId); if (!w) { toast(D.warmups.length ? 'Pas d’autre idée' : 'Aucun échauffement dans la banque'); return; } p.warmupId = w.id; haptic(); commitPlan(); },
+  otherTheme() { const p = curPlan(); if (!p) return; const t = proposeTheme(S.ctx.catId, p.exIds, p.themeId); if (!t) { toast(D.themes.length ? 'Pas d’autre idée' : 'Aucun thème dans la banque'); return; } p.themeId = t.id; haptic(); commitPlan(); },
+  chooseWarm() { const p = curPlan(); if (!p) return; chooseOne(L('echauffements'), D.warmups, p.warmupId, id => { p.warmupId = id; commitPlan(); }); },
+  chooseTheme() { const p = curPlan(); if (!p) return; chooseOne(L('themes'), D.themes, p.themeId, id => { p.themeId = id; commitPlan(); }); },
+  chooseItem(el) { const fn = SHEET.onChoose; closeSheet(); fn(el.dataset.id || null); },
+  // Séance libre
+  libreCat(el) { S.libreCat = S.libreCat === el.dataset.id ? '' : el.dataset.id; if (S.libreCat !== 'c-str') S.libreArmes = ''; render(); },
+  libreArmes(el) { S.libreArmes = S.libreArmes === el.dataset.id ? '' : el.dataset.id; render(); },
+  libreGen() { const catId = S.libreCat || (S.libre && S.libre.catId) || ''; const t = proposeTech(catId || null, S.libreArmes, null, false);
+    const cid = catId || (t ? (D.cats.find(c => c.domainId === t.domainId) || {}).id : '');
+    S.libre = { catId: cid, armes: S.libreArmes || '', techId: t ? t.id : null, variantId: null, exIds: [], warmupId: null, themeId: null };
+    if (t) { const w = proposeWarmup(cid, t.id); if (w) S.libre.warmupId = w.id; const th = proposeTheme(cid, []); if (th) S.libre.themeId = th.id; }
+    LS.set('libre', S.libre); render(); },
+  libreTech() { const L0 = S.libre; if (!L0) return; const t = proposeTech(S.libreCat || L0.catId || null, L0.armes, [L0.techId], false); if (!t) { toast('Pas d’autre technique'); return; } L0.techId = t.id; L0.variantId = null; L0.exIds = []; haptic(); LS.set('libre', L0); render(); },
+  libreMenu() { menu(null, [{ label: 'Nouvelle séance libre', icon: 'dice', fn: () => { S.libre = null; LS.set('libre', null); render(); } }, { label: 'Choisir la technique', icon: 'search', fn: () => pickTech('Choisir une technique', t => { S.libre.techId = t.id; S.libre.variantId = null; S.libre.exIds = []; LS.set('libre', S.libre); render(); }) }]); },
+  libreSave() { const L0 = S.libre; prompt2('Enregistrer la séance', '', name => { D.libres.push(Object.assign({ id: uid(), date: iso(new Date()), title: name }, JSON.parse(JSON.stringify(L0)))); save(true); toast('Séance enregistrée'); render(); }, { placeholder: 'Cours privé, stage…', ok: 'Enregistrer' }); },
+  libreReopen(el) { const s = D.libres.find(x => x.id === el.dataset.id); if (!s) return; S.libre = { catId: s.catId, armes: s.armes || '', techId: s.techId, variantId: s.variantId, exIds: (s.exIds || []).slice(), warmupId: s.warmupId, themeId: s.themeId }; LS.set('libre', S.libre); location.hash = '#/libre'; },
+  // Banque
+  addDomain() { prompt2('Nouveau domaine', '', v => { D.domains.push({ id: uid(), name: v, order: D.domains.length }); save(); }); },
+  addIntention() { prompt2('Nouvelle intention', '', v => { D.intentions.push({ id: uid(), name: v, order: D.intentions.length }); save(); }); },
+  addType(el) { prompt2('Nouveau type', '', v => { D.types.push({ id: uid(), domainId: el.dataset.d, name: v, order: D.types.filter(y => y.domainId === el.dataset.d).length }); save(); }); },
+  addTech(el) { const { d, i, y } = el.dataset; prompt2('Nouvelle technique', '', v => { const t = { id: uid(), name: v, domainId: d, intentionId: i, typeId: y, armes: '', order: D.techniques.length }; D.techniques.push(t); save(true); location.hash = '#/tech/' + t.id; }, { placeholder: 'Anaconda choke' }); },
+  setArmes(el) { const t = get('techniques', el.dataset.id); t.armes = t.armes === el.dataset.v ? '' : el.dataset.v; haptic(); save(); },
+  addVariant(el) { variantForm(el.dataset.id); },
+  openVariant(el) { const v = get('variants', el.dataset.id); if (!v) return; if (v.fileId) playSheet(v.fileId, v.name); else variantForm(v.techId, v); },
+  fFile() { readForm(); const F = SHEET.form, rb = SHEET.rebuild; pickInboxFile(id => { F.v.fileId = id; rb(); }, rb); },
+  fNoFile() { readForm(); SHEET.form.v.fileId = null; SHEET.rebuild(); },
+  addLink(el) { const t = get('techniques', el.dataset.id);
+    menu('Type de lien', Object.entries(LINKS).map(([k, [lab]]) => ({ label: lab, sub: k === 'defense' ? 'La défense contre ' + t.name : k === 'contre' ? 'Le contre sur ' + t.name : 'Si ' + t.name + ' ne marche pas', fn: () => pickTech(lab, b => { if (!D.links.some(l => l.a === t.id && l.b === b.id && l.kind === k)) D.links.push({ id: uid(), a: t.id, b: b.id, kind: k }); save(); }, { exclude: [t.id] }) }))); },
+  techMenu() { const t = get('techniques', route()[1]); if (t) lpMenu('tech', t.id); },
+  addEx(el) { exerciseForm(null, { tech: el.dataset.tech }); },
+  addWarm() { textItemForm('warm'); },
+  addTheme() { textItemForm('theme'); },
+  'edit-ex'(el) { exerciseForm(get('exercises', el.dataset.id)); },
+  'edit-warm'(el) { textItemForm('warm', get('warmups', el.dataset.id)); },
+  'edit-theme'(el) { textItemForm('theme', get('themes', el.dataset.id)); },
+  fTechs() { readForm(); const F = SHEET.form, rb = SHEET.rebuild; pickMany('Techniques reliées', D.techniques.slice().sort(byName), F.v.techIds, ids => { F.v.techIds = ids; rb(); }, t => `<span style="font-size:16px">${esc(t.name)}</span><span class="small mu">${esc(techPath(t))}</span>`, rb); },
+  fExs() { readForm(); const F = SHEET.form, rb = SHEET.rebuild; pickMany('Exercices reliés', D.exercises.slice().sort(byName), F.v.exIds, ids => { F.v.exIds = ids; rb(); }, e => `<span style="font-size:16px">${esc(e.name)}</span>`, rb); },
+  formOk() { readForm(); const F = SHEET.form; if (F.commit() === false) { const n = $('#fName'); if (n) n.focus(); return; } if (F.isNew && F.coll && !D[F.coll].includes(F.item)) D[F.coll].push(F.item); closeSheet(); save(); toast('Enregistré'); },
+  delCurrent() { const F = SHEET.form; closeSheet(); removeItem(F.kind, F.item.id, F.coll); },
+  classify(el) { classifyForm(el.dataset.id); },
+  cfKind(el) { const cf = SHEET.cf; readCf(); cf.st.kind = el.dataset.v; $('#cfBody').innerHTML = cf.draw(); },
+  cfTechs() { readCf(); const cf = SHEET.cf; const back = () => classifyForm(cf.fileId, cf.st); pickMany('Techniques reliées', D.techniques.slice().sort(byName), cf.st.techIds, ids => { cf.st.techIds = ids; back(); }, t => `<span style="font-size:16px">${esc(t.name)}</span><span class="small mu">${esc(techPath(t))}</span>`, back); },
+  cfOk() {
+    const cf = SHEET.cf; readCf(); const st = cf.st; const name = (st.vName || '').trim(); if (!name) { $('#cfV').focus(); return; }
+    if (st.kind === 'variant') {
+      let tid = st.t;
+      if (tid === 'new') { const tn = (st.newT || '').trim(); if (!tn) { $('#cfNT').focus(); return; } const t = { id: uid(), name: tn, domainId: st.d, intentionId: st.i, typeId: st.y, armes: '', order: D.techniques.length }; D.techniques.push(t); tid = t.id; }
+      if (!st.y) { toast('Ajoute d’abord un type dans ce domaine'); return; }
+      D.variants.push({ id: uid(), techId: tid, name, notes: '', fileId: cf.fileId, order: techVariants(tid).length });
+    } else D.exercises.push({ id: uid(), name, text: '', domainId: st.d, techIds: st.techIds, fileId: cf.fileId });
+    S.inbox = S.inbox.filter(f => f.id !== cf.fileId); closeSheet(); save(); toast('Vidéo classée');
+  },
+  refreshDrive() { S.syncing = true; render(); loadServer().then(() => { S.syncing = false; render(); }); },
+  // Réglages
+  connect() { const url = $('#cUrl').value.trim(), key = $('#cKey').value.trim(); if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('Adresse invalide'); return; } CONN.url = url; CONN.key = key; LS.set('conn', CONN); S.syncing = true; render(); loadServer().then(() => { S.syncing = false; toast(S.online ? 'Drive connecté' : 'Connexion impossible'); render(); }); },
+  disconnect() { CONN.url = ''; CONN.key = ''; LS.set('conn', CONN); S.online = false; S.inbox = []; render(); },
+  addCat() { prompt2('Nouvelle catégorie', '', v => { D.cats.push({ id: uid(), name: v, domainId: D.domains[0].id, order: D.cats.length }); save(); }); },
+  editCat(el) { const c = catOf(el.dataset.id); openSheet({ title: 'Catégorie', body: `<div class="field"><label for="fName">Nom</label><input id="fName" value="${esc(c.name)}"></div><div class="field"><label for="fDom">Pioche dans le domaine</label>${domainSelect('fDom', c.domainId)}</div>`, foot: `<button class="btn" data-act="formOk">Enregistrer</button>`, form: { kind: 'cat', item: c, st: {}, ok: () => { const n = $('#fName').value.trim(); if (!n) return false; c.name = n; c.domainId = $('#fDom').value; return true; } } }); },
+  exportData() { const b = new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'coaching-' + iso(new Date()) + '.json'; a.click(); },
+  importData() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json,.json'; i.onchange = () => { const f = i.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.techniques) throw 0; confirm2('Remplacer toutes les données ?', 'Les données actuelles seront remplacées par celles du fichier.', 'Remplacer', () => { D = Object.assign(defaultData(), d); save(); toast('Données importées'); }); } catch (e) { toast('Fichier invalide'); } }); }; i.click(); },
+  clearQ() { S.q = ''; render(); }
+};
+function readCf() { const cf = SHEET && SHEET.cf; if (!cf) return; document.querySelectorAll('[data-cf]').forEach(s => { cf.st[s.dataset.cf] = s.value; }); document.querySelectorAll('[data-cfi]').forEach(s => { cf.st[s.dataset.cfi] = s.value; }); }
+function chooseOne(title, items, cur, fn) {
+  const rows = items.slice().sort(byName).map(x => `<button class="pick" data-act="chooseItem" data-id="${x.id}"><span class="radio ${cur === x.id ? 'on' : ''}"></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px">${esc(x.name || x.text)}</span>${x.name && x.text ? `<span class="small mu">${esc(x.text)}</span>` : ''}</span></button>`).join('');
+  openSheet({ title, body: rows ? `<div class="list">${rows}</div>` : `<div class="empty">Aucun élément</div>`, onChoose: fn });
+}
+function curPlan() { if (!S.ctx) return null; if (S.ctx.mode === 'libre') return S.libre; return plan(S.ctx.catId); }
+function commitPlan() { if (S.ctx.mode === 'libre') { LS.set('libre', S.libre); render(); } else save(); }
+
+/* ---------- Supprimer / renommer / menus d'appui long ---------- */
+const KIND = {
+  domain: { coll: 'domains', label: 'domaine' }, intention: { coll: 'intentions', label: 'intention' }, type: { coll: 'types', label: 'type' },
+  tech: { coll: 'techniques', label: 'technique' }, variant: { coll: 'variants', label: 'variante' }, ex: { coll: 'exercises', label: 'exercice' },
+  warm: { coll: 'warmups', label: 'échauffement' }, theme: { coll: 'themes', label: 'thème' }, link: { coll: 'links', label: 'lien' }, libre: { coll: 'libres', label: 'séance' }, cat: { coll: 'cats', label: 'catégorie' }
+};
+function blockers(kind, id) {
+  if (kind === 'domain') { const n = D.techniques.filter(t => t.domainId === id).length; return n ? `Ce domaine contient ${n} technique(s).` : ''; }
+  if (kind === 'intention') { const n = D.techniques.filter(t => t.intentionId === id).length; return n ? `Cette intention contient ${n} technique(s).` : ''; }
+  if (kind === 'type') { const n = D.techniques.filter(t => t.typeId === id).length; return n ? `Ce type contient ${n} technique(s).` : ''; }
+  if (kind === 'cat') { return D.settings.week.some(w => w.catId === id) ? 'Cette catégorie est dans ton planning.' : ''; }
+  return '';
+}
+function removeItem(kind, id, collName) {
+  const K = KIND[kind]; const coll = collName || K.coll; const b = blockers(kind, id);
+  if (b) { toast(b + ' Déplace-les d’abord.'); render(); return; }
+  const snap = JSON.stringify(D);
+  const idx = D[coll].findIndex(x => x.id === id); if (idx < 0) return; D[coll].splice(idx, 1);
+  if (kind === 'tech') { D.variants = D.variants.filter(v => v.techId !== id); D.links = D.links.filter(l => l.a !== id && l.b !== id); D.exercises.forEach(e => e.techIds = (e.techIds || []).filter(x => x !== id)); D.warmups.forEach(e => e.techIds = (e.techIds || []).filter(x => x !== id)); Object.keys(D.cycles).forEach(k => { if (D.cycles[k].techId === id) delete D.cycles[k]; }); }
+  if (kind === 'ex') { D.themes.forEach(t => t.exIds = (t.exIds || []).filter(x => x !== id)); }
+  save(); if (kind === 'tech' && route()[0] === 'tech') history.back();
+  toast(K.label.charAt(0).toUpperCase() + K.label.slice(1) + ' supprimé' + (['technique', 'variante', 'intention', 'séance', 'catégorie'].includes(K.label) ? 'e' : ''), 'Annuler', () => { D = JSON.parse(snap); save(); });
+}
+function renameItem(kind, id) {
+  const it = get(KIND[kind].coll, id); if (!it) return;
+  prompt2('Renommer', it.name, v => { it.name = v; save(); });
+}
+function moveTech(id) {
+  const t = get('techniques', id); const st = { d: t.domainId, i: t.intentionId, y: t.typeId };
+  const draw = () => { const types = D.types.filter(y => y.domainId === st.d).sort(byOrder); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
+    return `<div class="field"><label>Domaine</label><select data-mv="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Intention</label><select data-mv="i">${D.intentions.slice().sort(byOrder).map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Type</label><select data-mv="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></div>`; };
+  openSheet({ title: 'Déplacer ' + t.name, body: `<div id="mvBody">${draw()}</div>`, foot: `<button class="btn" data-act="mvOk">Déplacer</button>`, mv: { st, draw, t } });
+}
+ACT.mvOk = () => { const { st, t } = SHEET.mv; if (!st.y) { toast('Aucun type dans ce domaine'); return; } Object.assign(t, { domainId: st.d, intentionId: st.i, typeId: st.y }); closeSheet(); save(); toast('Technique déplacée'); };
+function lpMenu(kind, id) {
+  const K = KIND[kind]; if (!K) return;
+  const items = [];
+  if (['domain', 'intention', 'type', 'tech', 'variant', 'cat'].includes(kind)) items.push({ label: 'Renommer', icon: 'note', fn: () => renameItem(kind, id) });
+  if (kind === 'variant') items.push({ label: 'Modifier', icon: 'settings', fn: () => { const v = get('variants', id); variantForm(v.techId, v); } });
+  if (kind === 'ex') items.push({ label: 'Modifier', icon: 'settings', fn: () => exerciseForm(get('exercises', id)) });
+  if (kind === 'warm' || kind === 'theme') items.push({ label: 'Modifier', icon: 'settings', fn: () => textItemForm(kind, get(K.coll, id)) });
+  if (kind === 'cat') items.push({ label: 'Modifier', icon: 'settings', fn: () => ACT.editCat({ dataset: { id } }) });
+  if (kind === 'tech') items.push({ label: 'Déplacer', icon: 'folder', fn: () => moveTech(id) });
+  if (kind === 'variant') items.push({ label: 'Changer de technique', icon: 'folder', fn: () => pickTech('Déplacer vers', t => { get('variants', id).techId = t.id; save(); }) });
+  items.push({ label: 'Supprimer', icon: 'close', red: true, fn: () => {
+    const it = get(K.coll, id); const name = it && (it.name || it.text || '');
+    if (['tech', 'domain', 'type', 'intention'].includes(kind)) confirm2('Supprimer ' + (name ? '« ' + name + ' »' : 'cet élément') + ' ?', kind === 'tech' ? 'Ses variantes et ses liens seront supprimés. Les vidéos restent dans le Drive.' : '', 'Supprimer', () => removeItem(kind, id));
+    else removeItem(kind, id);
+  } });
+  const it = get(K.coll, id); menu(it ? (it.name || it.text || null) : null, items);
+}
+function labelMenu(key) { prompt2('Renommer l’onglet', L(key), v => { D.settings.labels[key] = v; save(); }); }
+
+/* ================= Gestes ================= */
+let LP = null, LPfired = false, SW = null, DRAG = null;
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest('[data-drag]');
+  if (h) { const item = h.closest('[data-sitem]'); const list = h.closest('[data-sort]'); if (item && list) { e.preventDefault(); DRAG = { item, list, y: e.clientY, kind: list.dataset.sort, moved: false }; item.querySelector('.row').classList.add('sorting'); haptic(); return; } }
+  const el = e.target.closest('[data-lp]');
+  if (el) { LPfired = false; const x = e.clientX, y = e.clientY; LP = { el, x, y, t: setTimeout(() => { LPfired = true; haptic(); const [k, id] = el.dataset.lp.split(':'); if (k === 'label') labelMenu(id); else lpMenu(k, id); }, 480) }; }
+  const sw = e.target.closest('[data-sw]');
+  if (sw && e.pointerType !== 'mouse') SW = { el: sw, wrap: sw.parentElement, x: e.clientX, y: e.clientY, dx: 0, active: false };
+}, { passive: false });
+document.addEventListener('pointermove', e => {
+  if (DRAG) {
+    e.preventDefault(); const it = DRAG.item; const dy = e.clientY - DRAG.y; it.style.transform = `translateY(${dy}px)`; it.style.position = 'relative'; it.style.zIndex = 5;
+    const nx = it.nextElementSibling, pv = it.previousElementSibling;
+    if (nx && dy > nx.offsetHeight / 2) { DRAG.list.insertBefore(nx, it); DRAG.y += nx.offsetHeight; it.style.transform = `translateY(${e.clientY - DRAG.y}px)`; DRAG.moved = true; haptic(); }
+    else if (pv && dy < -pv.offsetHeight / 2) { DRAG.list.insertBefore(it, pv); DRAG.y -= pv.offsetHeight; it.style.transform = `translateY(${e.clientY - DRAG.y}px)`; DRAG.moved = true; haptic(); }
+    return;
+  }
+  if (LP && (Math.abs(e.clientX - LP.x) > 10 || Math.abs(e.clientY - LP.y) > 10)) { clearTimeout(LP.t); LP = null; }
+  if (SW) {
+    const dx = e.clientX - SW.x, dy = e.clientY - SW.y;
+    if (!SW.active) { if (Math.abs(dy) > 12) { SW = null; return; } if (dx < -12 && Math.abs(dx) > Math.abs(dy)) { SW.active = true; SW.wrap.classList.add('dragx'); if (LP) { clearTimeout(LP.t); LP = null; } } }
+    if (SW && SW.active) { SW.dx = Math.min(0, dx); SW.el.style.transform = `translateX(${SW.dx}px)`; }
+  }
+}, { passive: false });
+document.addEventListener('pointerup', e => endGesture(e));
+document.addEventListener('pointercancel', e => endGesture(e, true));
+function endGesture(e, cancel) {
+  if (LP) { clearTimeout(LP.t); LP = null; }
+  if (DRAG) {
+    const { item, list, kind, moved } = DRAG; item.style.transform = ''; item.style.zIndex = ''; item.querySelector('.row').classList.remove('sorting'); DRAG = null;
+    if (moved) { const ids = [...list.querySelectorAll(':scope > [data-sitem]')].map(x => x.dataset.sitem); const coll = kind === 'cats' ? 'cats' : kind; ids.forEach((id, i) => { const o = get(coll, id); if (o) o.order = i; }); save(); }
+    LPfired = true; setTimeout(() => LPfired = false, 50); return;
+  }
+  if (SW) {
+    const s = SW; SW = null; s.wrap.classList.remove('dragx');
+    if (s.active) { LPfired = true; setTimeout(() => LPfired = false, 50);
+      if (!cancel && s.dx < -s.el.offsetWidth * 0.35) { s.el.style.transform = 'translateX(-100%)'; haptic(); const [k, id] = s.el.dataset.sw.split(':'); setTimeout(() => {
+        if (['tech', 'domain', 'type', 'intention'].includes(k) && !blockers(k, id)) { const it = get(KIND[k].coll, id); confirm2('Supprimer ' + (it && it.name ? '« ' + it.name + ' »' : 'cet élément') + ' ?', k === 'tech' ? 'Ses variantes et ses liens seront supprimés. Les vidéos restent dans le Drive.' : '', 'Supprimer', () => removeItem(k, id)); s.el.style.transform = ''; }
+        else removeItem(k, id); }, 180); }
+      else s.el.style.transform = ''; }
+  }
+}
+document.addEventListener('contextmenu', e => { if (e.target.closest('[data-lp]')) e.preventDefault(); });
+document.addEventListener('click', e => {
+  if (LPfired) { e.preventDefault(); e.stopPropagation(); LPfired = false; return; }
+  const go = e.target.closest('[data-go]'); if (go && !e.target.closest('a[href]')) { location.hash = go.dataset.go; return; }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const fn = ACT[a.dataset.act]; if (fn) { e.preventDefault(); fn(a); }
+}, true);
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'q') { S.q = t.value; $('#res').innerHTML = searchResults(norm(t.value)); return; }
+  if (t.dataset.set === 'appName') { D.settings.appName = t.value.trim() || 'Coaching'; document.title = D.settings.appName; save(true); }
+  if (t.dataset.fixname) { const w = D.settings.week.find(x => x.dow === +t.dataset.fixname); if (w) { w.fixed = t.value.trim() || 'Séance fixe'; save(true); } }
+  if (t.dataset.fixtext) { const w = D.settings.week.find(x => x.dow === +t.dataset.fixtext); if (w) { w.text = t.value; save(true); } }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.week) { const dow = +t.dataset.week; D.settings.week = D.settings.week.filter(w => w.dow !== dow); if (t.value === 'fixe') D.settings.week.push({ dow, fixed: 'Séance fixe', text: '' }); else if (t.value !== 'repos') D.settings.week.push({ dow, catId: t.value }); save(); }
+  if (t.dataset.cf && SHEET && SHEET.cf) { readCf(); if (t.dataset.cf !== 't') { if (t.dataset.cf === 'd') SHEET.cf.st.y = null; SHEET.cf.st.t = ''; } $('#cfBody').innerHTML = SHEET.cf.draw(); }
+  if (t.dataset.mv && SHEET && SHEET.mv) { SHEET.mv.st[t.dataset.mv] = t.value; $('#mvBody').innerHTML = SHEET.mv.draw(); }
+});
+// Glisser depuis le bord gauche pour revenir
+let EDGE = null;
+document.addEventListener('touchstart', e => { const t = e.touches[0]; EDGE = t.clientX < 24 && !SHEET ? { x: t.clientX, y: t.clientY, t: Date.now() } : null; }, { passive: true });
+document.addEventListener('touchend', e => { if (!EDGE) return; const t = e.changedTouches[0]; const dx = t.clientX - EDGE.x, dy = Math.abs(t.clientY - EDGE.y); if (dx > 90 && dy < 40 && Date.now() - EDGE.t < 600 && !['semaine', 'banque', 'historique'].includes(route()[0])) { haptic(); history.back(); } EDGE = null; }, { passive: true });
+
+window.addEventListener('hashchange', () => { closeSheet(true); render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && CONN.url && Date.now() - S.lastSync > 5 * 60 * 1000) loadServer(true); });
+
+/* ================= Démarrage ================= */
+if (!D.settings || !D.cats) D = Object.assign(defaultData(), D);
+render();
+if (CONN.url) loadServer(true);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+setInterval(async () => { try { const r = await fetch('index.html?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/const APP_V = '([^']+)'/); if (m && m[1] !== APP_V && !SHEET) location.reload(); } catch (e) {} }, 5 * 60 * 1000);
+</script>
+</body>
+</html>

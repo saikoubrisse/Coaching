@@ -1,0 +1,43 @@
+# Coaching – Les Gaulois MMA
+
+Appli web (PWA) de Saïkou, coach de MMA, pour préparer ses cours : banque de techniques avec vidéos Google Drive, exercices, échauffements, thèmes, planning de la semaine par discipline, générateur de séances, séances libres, historique. Nom de l'appli : « Coaching » (modifiable dans les Réglages). Pour lui d'abord ; partage aux élèves prévu plus tard.
+
+## Comment travailler avec Saïkou
+
+- **Publier sans qu'il ait à le demander.** Il parle normalement, sans jamais parler de branches ni de GitHub. Une modif terminée et testée va directement sur `main` (en ligne tout de suite). Seule exception : un changement qui bouleverse beaucoup de choses (refonte d'un écran, suppression de données) : poser d'abord une question courte.
+- **Apprendre ses règles tout seul.** Quand il donne une préférence qui vaut pour la suite (« toujours », « jamais », ou une correction répétée), l'ajouter aussitôt ici, dans la bonne section, et le mentionner en une ligne. Il ne doit jamais répéter une règle.
+- Débutant en code (5/10, quasi jamais de Terminal). Toujours en français, simple, franc, direct, sans jargon. Ne jamais dire qu'une chose marche sans l'avoir testée ; dire ce qui n'a pas été vérifié.
+- Il veut que Claude prenne des initiatives et le guide (« tu as parfois plus la vision que moi ») : décider et recommander plutôt que lui faire choisir. Son niveau d'exigence : « super pro ».
+- Pas de fin de message en « dis-moi si… » sauf décision vraiment nécessaire de sa part.
+- Propositions de design : de vraies mises en page différentes, pas le même écran recoloré.
+
+## Règles produit
+
+- Style : applis Google (Material), sombre par défaut, clair automatiquement selon le réglage de l'iPhone. Accent bleu (#A8C7FA en sombre, #0B57D0 en clair), police Roboto. Épuré, uniforme, premium. Pas de jaune (règle propre à Prépa Physique). Jamais d'emojis. Pas de texte d'explication dans l'appli. Orthographe et majuscules parfaites.
+- Cette appli sert de modèle pour le futur style commun à toutes ses applis.
+- Gestes iPhone partout : appui long = vibration + menu (Renommer / Modifier / Déplacer / Supprimer) ; glisser vers la gauche = supprimer (avec Annuler) ; poignée = glisser pour réordonner. Tous les noms (onglets compris) sont modifiables dans l'appli.
+- La mise en page ne doit jamais sauter.
+- Navigation : trois onglets, Semaine, Banque, Historique. « À classer » est un onglet de la Banque.
+- Arbre des techniques : Domaine › Intention › Type › Technique. Domaines : Striking MMA, Lutte MMA, Grappling MMA (ground and pound compris), Shootboxing. Intentions : Attaque, Défense, Contre. Les types sont provisoires, il les modifiera (Shootboxing : Shoot, Feinte, Transition pour l'instant). Le 4e niveau est le nom de la technique (ex. Anaconda choke) ; les vidéos dedans sont des variantes. Même nom de technique dans plusieurs intentions = page « Famille » automatique.
+- Technique ≠ exercice : la technique est le geste ; l'exercice la met en application. Échauffements et thèmes : écrits, sans vidéo, reliés ou non (échauffement → techniques, thème → exercices).
+- Liens entre techniques : Défense, Contre, Plan B, visibles des deux côtés.
+- Armes (Striking) : Poings → Boxe anglaise, Kick, Striking MMA ; Pieds-poings → Kick, Striking MMA ; Spécifique MMA → Striking MMA.
+- Catégories de séance : MMA (pioche uniquement dans Shootboxing), Striking MMA, Lutte MMA, Grappling MMA. Planning : lundi Striking, mardi Lutte, jeudi MMA, vendredi Grappling, samedi Sparring (déroulé fixe, pas de séance générée).
+- **C'est lui qui décide** : une technique reste en cours dans sa discipline jusqu'à ce qu'il appuie sur « Nouvelle technique » (affichage « Semaine N », sans total). La séance affiche toutes les variantes et tous les exercices reliés ; il choisit lui-même chaque semaine. Le générateur propose seulement : une technique (d'abord celles pas vues depuis longtemps), un échauffement, un thème.
+- Séances libres (cours privé, autre club) : générées au hasard, ne touchent jamais le planning ni les techniques en cours, rangées à part dans l'Historique.
+- Pas de niveaux (débutant, etc.) pour l'instant, ni de groupes d'élèves.
+- Gratuit uniquement.
+
+## Technique
+
+- `index.html` : toute l'appli, JS vanilla sans build. Routage par hash (`#/semaine`, `#/seance/<catId>`, `#/libre`, `#/banque/<onglet>/…`, `#/tech/<id>`, `#/historique/<onglet>`, `#/reglages`, `#/recherche`). `render()` appelle les fonctions `v*`. Actions dans `ACT`, déclenchées par `data-act`. Appui long : `data-lp="kind:id"`. Balayage : `data-sw`. Réordonner : `data-sort` + `data-drag`. Feuilles du bas : `openSheet()`.
+- Données : objet `D` dans `localStorage` (`ac-data`) et sur le serveur. Connexion (adresse + clé) dans `ac-conn`, propre à chaque appareil.
+- `APP_V` : à changer à chaque mise en ligne (les téléphones se rechargent quand il change). Remplacement de texte exact, jamais de `sed` à base de regex.
+- `Code.gs` : serveur Apps Script autonome (script.google.com). Dossier Drive « Coaching », fichier `donnees-coaching.json`, clé dans les propriétés du script. Actions `load` (données + liste des vidéos avec leur chemin) et `save` (données + vidéos à ranger). Les vidéos rangées sont partagées « toute personne disposant du lien » pour être lues dans l'appli.
+- Drive en miroir : l'appli envoie les déplacements (`pendingMoves`) ; une vidéo déplacée à la main dans le Drive est reprise au chargement suivant (`applyDriveFiles`).
+- Vérifier la syntaxe avant chaque push (extraire le script, `node --check`) et tester les parcours dans Playwright.
+
+## Mise en ligne
+
+- Dépôt `saikoubrisse/coaching`, branche `main`, publié par GitHub Pages : https://saikoubrisse.github.io/coaching/
+- Après une modif de `Code.gs`, c'est Saïkou qui redéploie (Gérer les déploiements, crayon, Nouvelle version ; jamais Nouveau déploiement).
