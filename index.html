@@ -183,7 +183,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.6';
+const APP_V = '2026-12-12.7';
 
 /* ================= Icônes ================= */
 const P = {
@@ -386,7 +386,11 @@ const AUTO = (() => {
   }
   const isAlias = f => (/\salias$/i.test(f.name || '') || !/\./.test(f.name || '')) && (!f.size || f.size < 20000);
   const sideLabel = s => s === 'dessus' ? 'Au-dessus' : s === 'dessous' ? 'En dessous' : '';
-  return { guess, base, n, isAlias, sideLabel, POS: POS.map(p => p[0]) };
+  // Noms de techniques connus pour un type (ex. toutes les soumissions), proposés au classement.
+  const CATALOG = { 'soumissions': SUBS.map(x => x[0]), 'renversements': NAMED_SWEEPS.map(x => x[0]) };
+  LUTTE.forEach(x => { const k = n(x[2]); (CATALOG[k] = CATALOG[k] || []).push(x[0]); });
+  const known = typeName => (CATALOG[n(typeName)] || []).slice();
+  return { guess, base, n, isAlias, sideLabel, known, POS: POS.map(p => p[0]) };
 })();
 
 /* ================= Données ================= */
@@ -1190,15 +1194,24 @@ function classifyForm(fileId, st) {
   const draw = () => {
     const types = typesFor(st.d, st.i); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
     const techs = D.techniques.filter(t => t.domainId === st.d && t.intentionId === st.i && t.typeId === st.y).sort(byName);
-    if (st.t && st.t !== 'new' && !techs.find(t => t.id === st.t)) st.t = '';
+    // Noms déjà connus pour ce type : le catalogue (Anaconda choke, D'arce choke…) et ceux rangés ailleurs sous le même type.
+    const yName = (get('types', st.y) || {}).name || '';
+    const have = new Set(techs.map(t => norm(t.name))); const kn = new Map();
+    AUTO.known(yName).concat(D.techniques.filter(t => t.domainId === st.d && norm((get('types', t.typeId) || {}).name) === norm(yName)).map(t => t.name))
+      .forEach(nm => { const k = norm(nm); if (!have.has(k) && !kn.has(k)) kn.set(k, nm); });
+    if (!st.seen && st.t === 'new' && st.newT) { const k = norm(st.newT); const ex = techs.find(t => norm(t.name) === k); if (ex) st.t = ex.id; else if (kn.has(k)) st.t = 'k:' + kn.get(k); }
+    if (st.t && st.t !== 'new' && !st.t.startsWith('k:') && !techs.find(t => t.id === st.t)) st.t = '';
+    if (st.t && st.t.startsWith('k:') && !kn.has(norm(st.t.slice(2)))) st.t = '';
     if (!st.t) st.t = techs.length ? techs[0].id : 'new';
+    st.seen = 1; if (st.t !== 'new') st.newT = '';
+    const opts = techs.map(t => ({ v: t.id, n: t.name })).concat([...kn.values()].map(nm => ({ v: 'k:' + nm, n: nm }))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
     let h = `<div class="field" style="padding-top:0"><div class="seg"><button class="${st.kind === 'variant' ? 'on' : ''}" data-act="cfKind" data-v="variant">Technique</button><button class="${st.kind === 'ex' ? 'on' : ''}" data-act="cfKind" data-v="ex">Exercice</button></div></div>
       <div class="field"><label for="cfD">Domaine</label><select id="cfD" data-cf="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
     if (st.kind === 'variant') {
       h += `<div class="field"><label for="cfI">Intention</label><select id="cfI" data-cf="i">${D.intentions.slice().sort(byOrder).map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>
       <div class="field"><label for="cfY">Type</label><select id="cfY" data-cf="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></div>
-      <div class="field"><label for="cfT">Technique</label><select id="cfT" data-cf="t">${techs.map(t => `<option value="${t.id}" ${st.t === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}<option value="new" ${st.t === 'new' ? 'selected' : ''}>Nouvelle technique…</option></select></div>
-      ${st.t === 'new' ? `<div class="field"><label for="cfNT">Nom de la technique</label><input id="cfNT" data-cfi="newT" value="${esc(st.newT)}" placeholder="Anaconda choke"></div>` : ''}
+      <div class="field"><label for="cfT">Technique</label><select id="cfT" data-cf="t">${opts.map(o => `<option value="${esc(o.v)}" ${st.t === o.v ? 'selected' : ''}>${esc(o.n)}</option>`).join('')}<option value="new" ${st.t === 'new' ? 'selected' : ''}>Nouvelle technique…</option></select></div>
+      ${st.t === 'new' ? `<div class="field"><label for="cfNT">Nom de la nouvelle technique</label><input id="cfNT" data-cfi="newT" value="${esc(st.newT)}" autocapitalize="sentences"></div>` : ''}
       <div class="field"><label for="cfV">Nom de la variante</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
       ${isGrap(st.d) ? posFields(st.p, st.s, 'data-cf') : ''}`;
     } else {
@@ -1220,6 +1233,7 @@ function posFields(p, sd, attr) {
 }
 // Crée la technique si besoin et ajoute la variante. Renvoie la variante.
 function addVariantTo(st, name, fileId) {
+  if (st.t && st.t.startsWith('k:')) { st.newT = st.t.slice(2); st.t = 'new'; }
   let tid = st.t;
   if (tid === 'new') {
     const tn = (st.newT || '').trim(); if (!tn) return null;
