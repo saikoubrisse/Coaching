@@ -111,6 +111,8 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .kv .k{width:104px;flex-shrink:0;color:var(--mu)}
 .hero{position:relative;width:100%;aspect-ratio:16/9;background:var(--s2);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.drlink{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 8px;color:var(--ac);font-size:14px;font-weight:500;text-decoration:none;border-radius:18px}
+.drlink:active{background:var(--hv,rgba(168,199,250,.12))}
 .hero iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .hero .play{position:relative;width:72px;height:72px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center}
 .hero .hb{position:absolute;top:calc(8px + var(--safe-t));left:4px;right:8px;display:flex;justify-content:space-between;z-index:2}
@@ -181,7 +183,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.5';
+const APP_V = '2026-12-12.6';
 
 /* ================= Icônes ================= */
 const P = {
@@ -192,6 +194,7 @@ const P = {
   hist:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', folder:'<path d="M3 7h6l2 2h10v10H3z"/>', link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   drag:'<path d="M5 9h14M5 15h14"/>', check:'<path d="M5 12l5 5 9-10"/>', spark:'<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  open:'<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', note:'<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
   flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 1.5 1 2 2 2 3 0-2 .5-4 1-6z"/>', target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
   dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none"/>',
@@ -451,6 +454,23 @@ const techPath = t => { if (!t) return ''; const d = domOf(t.domainId), i = get(
 const firstFile = tid => { const v = techVariants(tid).find(x => x.fileId); return v ? v.fileId : null; };
 const thumbUrl = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w640`;
 const previewUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`;
+const driveUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+// Une vidéo doit être partagée « toute personne disposant du lien » pour se lire dans l'appli installée.
+const SHARED = new Set(JSON.parse(localStorage.getItem('ac-shared') || '[]'));
+const sharing = new Set();
+function ensureShared(id) {
+  if (!id || SHARED.has(id) || sharing.has(id) || !CONN.url || (S.serverV || 1) < 3) return;
+  sharing.add(id);
+  api('share', { ids: [id] }, 60000).then(() => {
+    SHARED.add(id); localStorage.setItem('ac-shared', JSON.stringify([...SHARED]));
+    document.querySelectorAll(`iframe[data-vid="${id}"]`).forEach(f => { f.src = previewUrl(id); });
+  }).catch(() => {}).finally(() => sharing.delete(id));
+}
+function vidFrame(id, cls, style) {
+  ensureShared(id);
+  return `<iframe${cls ? ` class="${cls}"` : ''}${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+}
+const driveLink = id => `<a class="drlink" href="${driveUrl(id)}" target="_blank" rel="noopener">${ic('open', 18)}Ouvrir dans Drive</a>`;
 const thumbHtml = (fileId, cls = 'thumb', size = 16) => fileId ? `<span class="${cls}"><img src="${thumbUrl(fileId)}" alt="" loading="lazy" onerror="this.remove()">${PLAY(size)}</span>` : '';
 const ARMES = [['poings', 'Poings'], ['pieds-poings', 'Pieds-poings'], ['mma', 'Spécifique MMA']];
 const disciplinesOf = t => t.armes === 'poings' ? 'Boxe anglaise, Kick, Striking MMA' : t.armes === 'pieds-poings' ? 'Kick, Striking MMA' : t.armes === 'mma' ? 'Striking MMA' : '';
@@ -576,7 +596,7 @@ async function loadOnce(quiet, tries) {
     S.online = true; S.err = ''; S.loaded = true;
     if (j.data && (j.data.updated || 0) > (D.updated || 0)) { D = migrate(Object.assign(defaultData(), j.data)); LS.set('data', D); }
     else if (!j.data || (j.data.updated || 0) < (D.updated || 0)) { pushServer(); }
-    S.serverV = j.v || 1; S.others = j.others || []; applyDriveFiles(j.files || []);
+    S.serverV = j.v || 1; S.others = j.others || []; applyDriveFiles((j.files || []).filter(f => !/^(\.|desktop\.ini$|thumbs\.db$|icon\r?$)/i.test(f.name || '')));
     S.lastSync = Date.now();
   } catch (e) {
     const m = String(e.message || e);
@@ -811,9 +831,8 @@ function vLibreSaved(id) {
 
 /* ---------- Banque ---------- */
 function bankTabs(tab) {
-  const n = S.inbox.length;
-  const T = [['techniques', L('techniques')], ['exercices', L('exercices')], ['echauffements', L('echauffements')], ['themes', L('themes')], ['aclasser', L('aclasser')]];
-  return `<div class="tabs">${T.map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/banque/${k}" data-lp="label:${k}">${esc(t)}${k === 'aclasser' && n ? `<span class="badge">${n}</span>` : ''}</a>`).join('')}</div>`;
+  const T = [['techniques', L('techniques')], ['exercices', L('exercices')], ['echauffements', L('echauffements')], ['themes', L('themes')]];
+  return `<div class="tabs">${T.map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/banque/${k}" data-lp="label:${k}">${esc(t)}</a>`).join('')}</div>`;
 }
 function swRow(kind, id, inner, opt = {}) {
   const tag = opt.href ? `a href="${opt.href}"` : `button data-act="${opt.act || ''}" data-id="${id}"`;
@@ -821,7 +840,7 @@ function swRow(kind, id, inner, opt = {}) {
   return `<div class="swrap" data-sitem="${id}"><div class="del">Supprimer</div><${tag} class="row" data-lp="${kind}:${id}" data-sw="${kind}:${id}">${inner}${opt.sort ? `<span class="handle" data-drag="1" aria-hidden="true">${ic('drag', 20)}</span>` : ''}</${close}></div>`;
 }
 function vBank(tab, path) {
-  let h = `<div class="top">${`<div class="bar"><h2>${esc(L('banque'))}</h2><button class="ib" data-go="#/recherche" aria-label="Rechercher">${ic('search')}</button></div>`}${bankTabs(tab)}</div>`;
+  let h = tab === 'aclasser' ? bar(L('aclasser') + (S.inbox.length ? ` · ${S.inbox.length}` : ''), true) : `<div class="top">${`<div class="bar"><h2>${esc(L('banque'))}</h2><button class="ib" data-go="#/recherche" aria-label="Rechercher">${ic('search')}</button></div>`}${bankTabs(tab)}</div>`;
   let fab = '';
   if (tab === 'techniques') {
     const [dId, iId, yId] = path;
@@ -1051,7 +1070,7 @@ function confirm2(title, sub, okLabel, fn) {
   openSheet({ title, body: sub ? `<div class="pad" style="padding:0 24px 8px;color:var(--mu);line-height:1.5">${esc(sub)}</div>` : '', foot: `<button class="btn ghost" data-act="closeSheet">Annuler</button><button class="btn danger" data-act="promptOk">${esc(okLabel)}</button>`, onOk: fn });
 }
 function playSheet(fileId, title) {
-  openSheet({ title, body: `<iframe class="vid" src="${previewUrl(fileId)}" allow="autoplay; fullscreen" allowfullscreen></iframe>` });
+  openSheet({ title, body: vidFrame(fileId, 'vid') + `<div style="padding:4px 16px 8px">${driveLink(fileId)}</div>` });
 }
 // Choisir une technique dans une liste avec recherche
 function pickTech(title, onPick, opt = {}) { // opt.onCancel
@@ -1079,7 +1098,7 @@ function readForm() {
   document.querySelectorAll('[data-fv]').forEach(el => { F.v[el.dataset.fv] = el.value; });
 }
 const delBtn = F => F.isNew ? '' : `<button class="btn ghost" data-act="delCurrent" style="margin-right:auto;color:var(--err)">Supprimer</button>`;
-const vidBox = id => `<iframe class="vid" style="border-radius:12px" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+const vidBox = id => vidFrame(id, 'vid', 'border-radius:12px') + driveLink(id);
 function exerciseForm(e, preset, F) {
   if (!F) {
     const isNew = !e; const pt = preset && preset.tech ? get('techniques', preset.tech) : null;
@@ -1191,7 +1210,7 @@ function classifyForm(fileId, st) {
   const order = inboxOrder(); const pos = order.findIndex(x => x.id === fileId); S.revIdx = pos;
   const old = srcOf(f).path; const oldTxt = old.length && JSON.stringify(old) !== JSON.stringify([INBOX]) ? old.join(' › ') : '';
   openSheet({ title: `Classer la vidéo<span class="small mu" style="margin-left:10px;font-weight:400">${pos + 1} / ${order.length}</span>`, rawTitle: true, swap: !!(SHEET && SHEET.cf),
-    body: `${vidBox(fileId).replace('border-radius:12px', 'border-radius:0')}<div class="small mu" style="padding:12px 24px 0">${esc(AUTO.base(srcOf(f).name))}${oldTxt ? ' · ' + esc(oldTxt) : ''}</div><div id="cfBody" style="padding-top:8px">${draw()}</div>`,
+    body: `${vidFrame(fileId, 'vid', 'border-radius:0')}<div style="padding:4px 16px 0">${driveLink(fileId)}</div><div class="small mu" style="padding:12px 24px 0">${esc(AUTO.base(srcOf(f).name))}${oldTxt ? ' · ' + esc(oldTxt) : ''}</div><div id="cfBody" style="padding-top:8px">${draw()}</div>`,
     foot: `<button class="btn ghost" data-act="cfDel" style="color:var(--err)">Supprimer</button><button class="btn ghost" data-act="cfSkip" style="margin-right:auto">Passer</button><button class="btn" data-act="cfOk">Classer</button>`, cf: { st, draw, fileId } });
 }
 // Position et côté (Grappling)
@@ -1276,7 +1295,7 @@ const ACT = {
   pickFile(el) { const fn = SHEET.onPickFile; fn(el.dataset.id); },
   pmToggle(el) { const pm = SHEET.pm; const id = el.dataset.id; pm.sel.has(id) ? pm.sel.delete(id) : pm.sel.add(id); haptic(); $('#pml').innerHTML = pm.draw(); },
   pmDone() { const pm = SHEET.pm; pm.onDone([...pm.sel]); },
-  playHero(el) { const hero = $('#hero'); if (!hero) return; hero.querySelector('.play').remove(); const img = hero.querySelector('img'); if (img) img.remove(); hero.insertAdjacentHTML('beforeend', `<iframe src="${previewUrl(el.dataset.file)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`); },
+  playHero(el) { const hero = $('#hero'); if (!hero) return; hero.querySelector('.play').remove(); const img = hero.querySelector('img'); if (img) img.remove(); hero.insertAdjacentHTML('beforeend', vidFrame(el.dataset.file)); },
   // Semaine / séance
   newTech(el) {
     const catId = el.dataset.cat || (S.ctx && S.ctx.catId); const cur = D.cycles[catId]; const ex = cur ? [cur.techId] : [];

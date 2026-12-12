@@ -29,7 +29,7 @@ function setup() {
 
 /* ---------- Appli web ---------- */
 function doGet() {
-  return out_({ ok: true, app: 'Coaching', v: 2 });
+  return out_({ ok: true, app: 'Coaching', v: 3 });
 }
 
 function doPost(e) {
@@ -43,10 +43,18 @@ function doPost(e) {
       const list = listVideos_();
       const lock = LockService.getScriptLock();
       if (lock.tryLock(1000)) { try { cleanEmpty_(rootFolder_(), 0); } finally { lock.releaseLock(); } }
-      return out_({ ok: true, v: 2, data: readData_(), files: list.videos, others: list.others });
+      return out_({ ok: true, v: 3, data: readData_(), files: list.videos, others: list.others });
     } catch (err) {
       return out_({ ok: false, error: String(err && err.message || err) });
     }
+  }
+  if (req.action === 'share') {
+    // Partage « toute personne disposant du lien » : nécessaire pour lire la vidéo dans l'appli installée.
+    const done = [];
+    (req.ids || []).slice(0, 50).forEach(function (id) {
+      try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); done.push(id); } catch (e) {}
+    });
+    return out_({ ok: true, v: 3, shared: done });
   }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(60000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
@@ -55,7 +63,7 @@ function doPost(e) {
       if (req.data) writeData_(req.data);
       const res = applyMoves_(req.moves || []);
       if (res.moved.length || res.trashed.length) cleanEmpty_(rootFolder_(), 0);
-      return out_({ ok: true, v: 2, moved: res.moved, trashed: res.trashed });
+      return out_({ ok: true, v: 3, moved: res.moved, trashed: res.trashed });
     }
     return out_({ ok: false, error: 'Action inconnue' });
   } catch (err) {
