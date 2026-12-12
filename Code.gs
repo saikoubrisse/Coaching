@@ -10,13 +10,16 @@
 const ROOT_NAME = 'Coaching';
 const DOMAINS = ['Striking MMA', 'Lutte MMA', 'Grappling MMA', 'Shootboxing'];
 const DATA_NAME = 'donnees-coaching.json';
+const INBOX = 'À classer';
 const VIDEO_EXT = /\.(mp4|mov|m4v|avi|mkv|webm|3gp|mpg|mpeg|wmv)$/i;
+// Fichiers système du Mac, inutiles dans le Drive : supprimés au passage.
+const JUNK = /^(\.DS_Store|Icon\r?|\._.*|Thumbs\.db|desktop\.ini)$/;
 
 /* ---------- À lancer une fois depuis l'éditeur ---------- */
 function setup() {
   const p = PropertiesService.getScriptProperties();
   const root = rootFolder_();
-  DOMAINS.forEach(n => child_(root, n, true));
+  DOMAINS.concat([INBOX]).forEach(n => child_(root, n, true));
   dataFile_();
   let key = p.getProperty('KEY');
   if (!key) { key = Utilities.getUuid().replace(/-/g, '').slice(0, 12); p.setProperty('KEY', key); }
@@ -26,7 +29,7 @@ function setup() {
 
 /* ---------- Appli web ---------- */
 function doGet() {
-  return out_({ ok: true, app: 'Coaching' });
+  return out_({ ok: true, app: 'Coaching', v: 2 });
 }
 
 function doPost(e) {
@@ -37,12 +40,16 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
   try {
-    if (req.action === 'load') return out_({ ok: true, data: readData_(), files: listVideos_() });
+    if (req.action === 'load') {
+      const list = listVideos_();
+      cleanEmpty_(rootFolder_(), 0);
+      return out_({ ok: true, v: 2, data: readData_(), files: list.videos, others: list.others });
+    }
     if (req.action === 'save') {
       if (req.data) writeData_(req.data);
-      const moved = applyMoves_(req.moves || []);
-      if (moved.length) cleanEmpty_(rootFolder_(), 0);
-      return out_({ ok: true, moved: moved });
+      const res = applyMoves_(req.moves || []);
+      if (res.moved.length || res.trashed.length) cleanEmpty_(rootFolder_(), 0);
+      return out_({ ok: true, v: 2, moved: res.moved, trashed: res.trashed });
     }
     return out_({ ok: false, error: 'Action inconnue' });
   } catch (err) {
@@ -95,55 +102,68 @@ function ensurePath_(path) {
 }
 function clean_(s) { return String(s || 'Sans nom').replace(/[\/\\]/g, '-').trim() || 'Sans nom'; }
 
-/* Liste toutes les vidéos rangées sous « Coaching », avec leur chemin. */
+/* Liste toutes les vidéos rangées sous « Coaching », avec leur chemin.
+   Au passage : supprime les fichiers système du Mac et repère les raccourcis (« alias »). */
 function listVideos_() {
-  const out = [];
+  const videos = [], others = [];
   const walk = (folder, path) => {
     const files = folder.getFiles();
     while (files.hasNext()) {
       const f = files.next();
       const name = f.getName();
       const mime = f.getMimeType() || '';
-      if (mime.indexOf('video/') === 0 || VIDEO_EXT.test(name)) out.push({ id: f.getId(), name: name, path: path });
+      if (JUNK.test(name)) { try { f.setTrashed(true); } catch (e) {} continue; }
+      if (mime.indexOf('video/') === 0 || VIDEO_EXT.test(name)) videos.push({ id: f.getId(), name: name, path: path, size: f.getSize() });
+      else if ((/\salias$/i.test(name) || (mime === 'application/octet-stream' && name.indexOf('.') < 0)) && f.getSize() < 20000) others.push({ id: f.getId(), name: name, path: path, size: f.getSize() });
     }
     const subs = folder.getFolders();
     while (subs.hasNext()) { const s = subs.next(); walk(s, path.concat([s.getName()])); }
   };
   walk(rootFolder_(), []);
-  return out;
+  return { videos: videos, others: others };
 }
 
-/* Range les vidéos demandées par l'appli. */
+/* Range les vidéos demandées par l'appli, ou les met à la corbeille. */
 function applyMoves_(moves) {
-  const done = [];
+  const moved = [], trashed = [];
   const start = Date.now();
+  const cache = {};
+  const folderFor = path => { const k = path.map(clean_).join('/'); if (!cache[k]) cache[k] = ensurePath_(path); return cache[k]; };
   moves.forEach(m => {
-    if (Date.now() - start > 240000) return; // le reste sera fait au prochain envoi
+    if (Date.now() - start > 240000) return; // le reste sera fait à l'envoi suivant
     try {
       const file = DriveApp.getFileById(m.id);
-      const folder = ensurePath_(m.path);
+      if (m.trash) { file.setTrashed(true); trashed.push(m.id); return; }
+      const folder = folderFor(m.path);
       const parents = file.getParents();
       const inPlace = parents.hasNext() && parents.next().getId() === folder.getId();
       if (!inPlace) file.moveTo(folder);
-      const ext = (file.getName().match(/\.[a-z0-9]{2,4}$/i) || [''])[0];
-      const wanted = clean_(m.name) + ext;
-      if (file.getName() !== wanted) file.setName(wanted);
-      try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
-      done.push({ id: m.id, path: m.path, name: m.name });
-    } catch (e) {}
+      if (m.name) {
+        const ext = (file.getName().match(/\.[a-z0-9]{2,4}$/i) || [''])[0];
+        const wanted = clean_(m.name) + ext;
+        if (file.getName() !== wanted) file.setName(wanted);
+        try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+      }
+      moved.push({ id: m.id, path: m.path, name: m.name });
+    } catch (e) {
+      // Fichier introuvable (déjà supprimé à la main) : on le considère comme traité.
+      if (m.trash) trashed.push(m.id);
+    }
   });
-  return done;
+  return { moved: moved, trashed: trashed };
 }
 
-/* Supprime les dossiers vides laissés après un rangement (jamais les dossiers de domaine). */
+/* Supprime les dossiers vides (jamais les dossiers de domaine ni « À classer »). */
 function cleanEmpty_(folder, depth) {
+  const keep = DOMAINS.concat([INBOX]);
   const subs = folder.getFolders();
   while (subs.hasNext()) {
     const s = subs.next();
     cleanEmpty_(s, depth + 1);
-    if (depth === 0 && DOMAINS.indexOf(s.getName()) >= 0) continue;
+    if (depth === 0 && keep.indexOf(s.getName()) >= 0) continue;
     if (!s.getFiles().hasNext() && !s.getFolders().hasNext()) s.setTrashed(true);
   }
+  if (depth === 0) keep.forEach(n => child_(folder, n, true));
 }
 
 function out_(o) {

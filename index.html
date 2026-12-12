@@ -131,6 +131,9 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .radio.on::after{content:'';width:12px;height:12px;border-radius:999px;background:var(--ac)}
 .check{width:24px;height:24px;border-radius:6px;border:2px solid var(--mu);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--on)}
 .check.on{background:var(--ac);border-color:var(--ac)}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + var(--safe-b));background:var(--bg);border-top:1px solid var(--ln);display:flex;justify-content:center;z-index:16}
+.dock .btn{width:100%;max-width:560px}
+.btn[disabled]{opacity:.38;pointer-events:none}
 .idea{margin:0 16px;padding:16px;border-radius:24px;background:var(--s1);display:flex;gap:12px;align-items:flex-start}
 .idea .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .idea .t1{font-size:16px;font-weight:500;line-height:1.35}
@@ -178,7 +181,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.2';
+const APP_V = '2026-12-12.3';
 
 /* ================= Icônes ================= */
 const P = {
@@ -225,31 +228,210 @@ function toast(msg, btn, fn) {
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), btn ? 5000 : 2500);
 }
 
+/* ================= Classement automatique ================= */
+// Devine où ranger une vidéo d'après son nom et son ancien dossier.
+// Renvoie des noms (domaine, intention, type, technique, variante, position, côté) ; ils sont résolus en identifiants ensuite.
+const AUTO = (() => {
+  const n = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+  const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  const SUBS = [
+    ['Juji-gatame inversé', /reverse (juji(.?gatame)?|armbar)/], ['Anaconda choke', /anaconda( choke)?/], ["D'arce choke", /d.?arce( choke)?|darce( choke)?/], ['Guillotine', /guillotine/],
+    ['Kata-gatame', /[kg]ata.?gatame/], ['Kimura', /kimura/], ['Omoplata', /omoplata/], ['Sankaku-jime', /sankaku(.?jime)?|triangle(?! armlock)/],
+    ['Juji-gatame', /juji(.?gatame)?|armbar|triangle armlock|cle de bras/], ['Americana', /americana/], ['Ezequiel', /ezequiel/], ['Bulldog choke', /bulldog( choke)?/],
+    ['Hadaka-jime', /hadaka(.?jime)?|rear naked( choke)?|rnc/], ['North-south choke', /(nord.?sud|north.?south)( choke)?/], ['Von Flue choke', /von flue( choke)?/],
+    ['Clé de cervicales', /cle de cervicale?s?|cle de nuque|compression nuque|neck crank|cervical|nuque/], ['Kneebar', /kneebar|cle de genou/], ['Clé de cheville', /cle de cheville|cheville|leg lock/],
+    ['Double nelson', /double nelson/], ['Dog bar', /dog bar/], ['Mitraillette', /mitraillette/], ['Figure 4', /figure 4/], ['Twister', /twisted fister|twister/]
+  ];
+  const LUTTE = [
+    ['Single leg', /single leg|low single/, 'Shoot'], ['Double leg', /double leg/, 'Shoot'], ['High crotch', /high crotch/, 'Shoot'], ['Duck under', /duck under/, 'Shoot'],
+    ['Sasae-tsuri-komi-ashi', /sasae/, 'Balayages'], ['Uchi-mata', /uchi.?mata/, 'Clinch'], ['O-uchi-gari', /\bo.?uchi/, 'Clinch'], ['Ko-uchi-gari', /ko.?uchi/, 'Clinch'],
+    ['Crochetage', /crochetage|inside trip|outside hook/, 'Clinch'], ['Headlock', /headlock/, 'Clinch'], ['Underhook', /underhook/, 'Clinch'],
+    ['Body lock', /body ?lock/, 'Clinch'], ['Balayage', /balayage|foot sweep/, 'Balayages']
+  ];
+  const NAMED_SWEEPS = [['Esgrime', /esgrime/], ['Wizard', /wizard/], ['Turtle roll', /turtle roll/]];
+  const POS = [['Demi-garde', /demi/], ['100 kg', /100/], ['Montée', /mont/], ['Papillon', /papillon/], ['Tortue', /turtle|tortue|dog fight/], ['Un debout, un au sol', /un debout/], ['Dos', /\bdos\b/], ['Garde', /garde/], ['Debout', /debout/]];
+  const SORTIE = { 'Montée': 'Sortie de montée', 'Garde': 'Sortie de garde', 'Demi-garde': 'Sortie de demi-garde', '100 kg': 'Sortie de 100 kg', 'Tortue': 'Sortie de tortue', 'Dos': 'Sortie de dos', 'Papillon': 'Sortie de papillon', 'Debout': 'Sortie debout', 'Un debout, un au sol': 'Se relever' };
+  const EN = p => ({ 'Montée': 'en montée', 'Garde': 'en garde', 'Demi-garde': 'en demi-garde', '100 kg': 'en 100 kg', 'Tortue': 'en tortue', 'Dos': 'au dos', 'Papillon': 'en papillon', 'Debout': 'debout', 'Un debout, un au sol': 'un debout, un au sol' }[p] || '');
+  const first = (list, s) => { let best = null, at = 1e9; list.forEach(x => { const m = s.match(x[1]); if (m && m.index < at) { at = m.index; best = x; } }); return best; };
+  const base = name => String(name || '').normalize('NFC').replace(/\s+alias$/i, '').replace(/\.(mp4|mov|m4v|avi|mkv|webm|3gp|mpg|mpeg|wmv)$/i, '').replace(/\s+copie$/i, '').replace(/\s+/g, ' ').trim();
+  const parts = b => b.split(/\s*[-–_]\s+|\s+[-–_]\s*|\s+:\s+/).map(x => x.trim()).filter(Boolean);
+  const tidy = s => cap(String(s || '').replace(/\s+/g, ' ').replace(/^[-–:,+.\s]+|[-–:,+\s]+$/g, '').replace(/^\((.*)\)$/, '$1').trim());
+  // Rend une expression insensible aux accents (les noms de fichiers en ont).
+  const ACC = { a: '[aàâä]', e: '[eéèêë]', i: '[iîï]', o: '[oôö]', u: '[uùûü]', c: '[cç]' };
+  const acc = src => src.replace(/\\.|\[[^\]]*\]|[aeiouc]/g, m => m.length === 1 ? ACC[m] : m);
+  const lead = src => new RegExp('^(?:' + acc(src) + ')(?![\\p{L}])\\s*', 'iu');
+  const PW = '(?:sub|escape|sweep|defense|contr[oô]le|takedown|astuces?|astruce|tips|setup)';
+  const PREFIX = { source: PW + '(?:\\s+' + PW + ')*' };
+  // Ce qui reste du nom une fois retirés le mot d'action et le nom du geste : souvent l'auteur.
+  function left(b, term) {
+    const P = parts(b); let usedTerm = false;
+    const out = P.map((p, k) => {
+      let x = p;
+      if (k === 0) x = x.replace(lead(PREFIX.source), '');
+      if (term && !usedTerm) { const y = x.replace(lead(term.source), ''); if (y !== x) { usedTerm = true; x = y.replace(/^(choke|and|\+)(?![\p{L}])\s*/iu, ''); } }
+      return tidy(x);
+    }).filter(Boolean);
+    let v = out.join(' – ');
+    if (v.length > 60) v = v.slice(0, 57).replace(/\s+\S*$/, '') + '…';
+    return v;
+  }
+  const strip = (b, re) => left(b, re);
+
+  function guess(f) {
+    const b = base(f.name), P = parts(b), nb = n(b), path = (f.path || []).map(n), top = path[0] || '';
+    const pre = n(P[0] || ''), rest = P.slice(1).join(' – ');
+    const r = { kind: 'variant', domain: '', intention: 'Attaque', type: '', tech: '', variant: '', position: '', side: '', sure: false };
+    const sure = () => { r.sure = !!(r.domain && r.intention && r.type && r.tech && r.variant); return r; };
+    const ex = (domain) => { const rel = first(SUBS, nb) || first(LUTTE, nb); return Object.assign(r, { kind: 'ex', domain, variant: parts(b).map(tidy).join(' – '), related: rel ? rel[0] : '', sure: true }); };
+    const principe = (domain, type) => Object.assign(r, { domain, intention: 'Principes', type, tech: type === 'Théorie' ? 'Concepts clés' : 'Extraits de combat', variant: left(b, /theorie/) || 'Vidéo' });
+    const where = path.join(' / ');
+
+    if (/^divers|\/ divers|^.*\/ ?theme\b|(^| \/ )theme$/.test(where) || /(^| \/ )divers( |$)/.test(where)) { r.kind = 'skip'; return r; }
+    if (/drill/.test(where) && !/flodrill/.test(where)) return ex(top.indexOf('lutte') === 0 ? 'Lutte MMA' : 'Grappling MMA');
+    if (/\bdrill\b/.test(nb)) return ex(top.indexOf('lutte') === 0 ? 'Lutte MMA' : 'Grappling MMA');
+    if (/flodrill|clips/.test(where)) { principe('Grappling MMA', 'Séquences de combat'); return sure(); }
+    if (/theorie/.test(where)) { principe(top.indexOf('lutte') === 0 ? 'Lutte MMA' : 'Grappling MMA', 'Théorie'); return sure(); }
+
+    /* ---------- Grappling ---------- */
+    if (top.indexOf('grappling') === 0 || /scramble/.test(where)) {
+      r.domain = 'Grappling MMA';
+      const pm = POS.find(([, re]) => re.test(path[1] || '')); if (pm && !/astuce|scramble/.test(path[1] || '')) r.position = pm[0];
+      const sd = path[2] || '';
+      r.side = /dessus|derriere/.test(sd) ? 'dessus' : /dessous|devant/.test(sd) ? 'dessous' : '';
+      const sfx = ''; // la position s'affiche à part, pas dans le nom
+      if (/scramble/.test(where)) {
+        r.type = 'Scramble'; r.intention = 'Défense';
+        r.tech = /granby|grandby/.test(nb + where) ? 'Granby roll' : 'Scramble';
+        r.variant = strip(b, /granby roll|grandby roll|granby|scramble/) || 'Base'; return sure();
+      }
+      if (/astuce/.test(path[1] || '')) {
+        const s = first(SUBS, n(path[2] || '') + ' ' + nb); if (!s) return r;
+        r.type = 'Soumissions'; r.tech = s[0];
+        if (/^defense|^def /.test(nb)) { r.intention = 'Défense'; r.variant = strip(b, s[1]) || 'Base'; }
+        else r.variant = 'Astuce' + (strip(b, s[1]) ? ' – ' + strip(b, s[1]) : '');
+        return sure();
+      }
+      const sub = first(SUBS, nb.replace(/defense guillotine debout/, 'guillotine'));
+      const isDef = /^defense|^def\b|\bdefense\b/.test(pre) || /^sub defense/.test(nb.replace(' - ', ' '));
+      if (/^escape/.test(pre) || (isDef && !sub)) {
+        const ns = first(NAMED_SWEEPS, nb);
+        r.intention = 'Défense'; r.type = 'Sorties'; r.tech = SORTIE[r.position] || ''; if (!r.tech) return r;
+        r.variant = (left(b, /sortir de la (position )?mont[eé]e?|quadrupedie|sortie/) || 'Base') + sfx; return sure();
+      }
+      if (isDef && sub) { r.intention = 'Défense'; r.type = 'Soumissions'; r.tech = sub[0]; r.variant = (strip(b, sub[1]) || 'Base') + sfx; return sure(); }
+      if (/^sweep/.test(pre)) {
+        const ns = first(NAMED_SWEEPS, nb); r.type = 'Renversements';
+        r.tech = ns ? ns[0] : r.position ? 'Renversement ' + EN(r.position) : ''; if (!r.tech) return r;
+        r.variant = (left(b, ns ? ns[1] : null) || 'Base') + (ns ? sfx : ''); return sure();
+      }
+      if (/^contr/.test(pre)) {
+        r.type = 'Contrôles';
+        r.tech = /posture/.test(nb) ? 'Posture ' + EN(r.position || 'Garde') : r.position ? 'Contrôle ' + EN(r.position) : 'Contrôle';
+        r.variant = left(b, /posture|en 100 ?kg|chelou/) || 'Base'; return sure();
+      }
+      if (/^passage de garde/.test(nb)) { r.type = 'Passages de garde'; r.tech = 'Passage de garde'; r.variant = left(b, /passage de garde/) || 'Base'; return sure(); }
+      if (sub) {
+        r.type = 'Soumissions'; r.tech = sub[0];
+        if (/contrer une defense/.test(nb)) r.intention = 'Contre';
+        r.variant = (left(b, sub[1]) || 'Base') + sfx; return sure();
+      }
+      return r;
+    }
+
+    /* ---------- Lutte ---------- */
+    if (top.indexOf('lutte') === 0 || top.indexOf('shootboxing') === 0) {
+      const lt = first(LUTTE, nb);
+      if (/shoot ?boxing/.test(where)) {
+        r.domain = 'Shootboxing';
+        if (/misdirection|feinte/.test(nb)) { r.type = 'Lutte vers frappe'; r.tech = 'Feinte de shoot'; r.variant = tidy(b); return sure(); }
+        r.type = 'Frappe vers lutte';
+        const dl = /double leg/.test(where + ' ' + nb);
+        r.tech = dl ? 'Double leg' : lt && lt[0] === 'Balayage' ? 'Balayage' : 'Setup de takedown';
+        r.variant = left(b, /double legs?|balayage/) || 'Base';
+        if (/^astuce/.test(nb)) r.variant = 'Astuce' + (left(b, /double legs?/) ? ' – ' + left(b, /double legs?/) : '');
+        return sure();
+      }
+      r.domain = 'Lutte MMA';
+      if (/defense/.test(path[2] || '') || /^defense/.test(nb)) r.intention = 'Défense';
+      const cage = /cage/.test(where), dos = /(^| \/ )dos$|prise de dos/.test(where);
+      if (/se relever/.test(nb)) { r.type = 'Se relever'; r.intention = 'Défense'; r.tech = cage ? 'Se relever contre la cage' : 'Se relever'; r.variant = strip(b, /se relever( contre la cage)?/) || 'Base'; return sure(); }
+      if (dos) { r.type = 'Dos debout'; r.tech = lt && lt[0] !== 'Body lock' ? lt[0] : 'Takedown depuis le dos'; r.variant = left(b, lt && lt[0] !== 'Body lock' ? lt[1] : /depuis le dos/) || 'Base'; return sure(); }
+      if (cage) {
+        r.type = 'Contre la cage';
+        if (r.intention === 'Défense') { r.tech = 'Défense contre la cage'; r.variant = left(b, /cage wt?resling|cage wrestling/) || 'Base'; return sure(); }
+        if (/contr[oô]le|lock les jambes|handcuffs/.test(nb)) { r.tech = 'Contrôle contre la cage'; r.variant = left(b, /cage/) || 'Base'; return sure(); }
+        r.tech = lt ? lt[0] : 'Takedown contre la cage';
+        r.variant = left(b, lt ? lt[1] : /contre la cage/) || 'Base'; return sure();
+      }
+      if (lt) { r.type = lt[2]; r.tech = lt[0]; r.variant = left(b, lt[1]) || 'Base'; return sure(); }
+      if (/balayage/.test(where)) { r.type = 'Balayages'; r.tech = 'Balayage'; r.variant = tidy(b); return sure(); }
+      if (/clinch/.test(where) && /takedown/.test(nb)) { r.type = 'Clinch'; r.tech = 'Takedown en clinch'; r.variant = left(b, /(en )?(clinch|darce)/) || 'Base'; return sure(); }
+      return r;
+    }
+
+    /* ---------- Striking ---------- */
+    if (top.indexOf('striking') === 0) {
+      r.domain = 'Striking MMA'; const last = f.path[f.path.length - 1] || '', nl = n(last);
+      const T = [[/kick/, 'Pieds'], [/coude|genou|elbow|backfist/, 'Coudes et genoux'], [/cross|jab|uppercut|crochet|hook|direct/, 'Poings'], [/deplacement/, 'Déplacements'], [/clinch/, 'Clinch'], [/cage/, 'Contre la cage'], [/feinte/, 'Feintes']];
+      const t = T.find(([re]) => re.test(nl)); if (!t || /astuce/.test(nl)) return r;
+      r.type = t[1];
+      r.tech = nl === 'kick' ? '' : nl === 'coudes' ? 'Coude' : /backfist|backelbow/.test(nl) ? 'Back elbow' : cap(last.replace(/\s+kick$/i, ' kick').toLowerCase());
+      if (!r.tech) return r;
+      r.variant = left(b, new RegExp(n(r.tech).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))) || 'Base'; return sure();
+    }
+    return r;
+  }
+  const isAlias = f => (/\salias$/i.test(f.name || '') || !/\./.test(f.name || '')) && (!f.size || f.size < 20000);
+  const sideLabel = s => s === 'dessus' ? 'Au-dessus' : s === 'dessous' ? 'En dessous' : '';
+  return { guess, base, n, isAlias, sideLabel, POS: POS.map(p => p[0]) };
+})();
+
 /* ================= Données ================= */
+const TREE = {
+  'd-str': ['Poings', 'Pieds', 'Coudes et genoux', 'Feintes', 'Déplacements', 'Clinch', 'Contre la cage'],
+  'd-lut': ['Shoot', 'Clinch', 'Balayages', 'Contre la cage', 'Dos debout', 'Se relever'],
+  'd-gra': ['Soumissions', 'Sorties', 'Renversements', 'Passages de garde', 'Contrôles', 'Ground and pound', 'Scramble'],
+  'd-sho': ['Frappe vers lutte', 'Lutte vers frappe', 'Sol vers debout', 'Enchaînements']
+};
+const PRINCIPES = ['Théorie', 'Séquences de combat'];
+const POSITIONS = ['Debout', 'Un debout, un au sol', 'Garde', 'Demi-garde', 'Papillon', '100 kg', 'Montée', 'Tortue', 'Dos'];
+function defaultTypes() {
+  const T = [];
+  Object.entries(TREE).forEach(([d, L0]) => {
+    L0.forEach((name, i) => T.push({ id: uid() + i, domainId: d, name, order: i }));
+    PRINCIPES.forEach((name, i) => T.push({ id: uid() + 'p' + i, domainId: d, intentionId: 'i-pri', name, order: 50 + i }));
+  });
+  return T;
+}
+function defaultIntentions() { return [{ id: 'i-att', name: 'Attaque', order: 0 }, { id: 'i-def', name: 'Défense', order: 1 }, { id: 'i-con', name: 'Contre', order: 2 }, { id: 'i-pri', name: 'Principes', order: 3, own: true }]; }
 function defaultData() {
   const dom = [['d-str', 'Striking MMA'], ['d-lut', 'Lutte MMA'], ['d-gra', 'Grappling MMA'], ['d-sho', 'Shootboxing']].map(([id, name], i) => ({ id, name, order: i }));
-  const types = {
-    'd-str': ['Percussion poings', 'Percussion pieds', 'Genoux et coudes', 'Feinte', 'Déplacement', 'Clinch'],
-    'd-lut': ['Takedown', 'Clinch', 'Contrôle', 'Relevé'],
-    'd-gra': ['Soumission', 'Passage de garde', 'Renversement', 'Contrôle', 'Ground and pound', 'Sortie de position'],
-    'd-sho': ['Shoot', 'Feinte', 'Transition']
-  };
-  const T = []; Object.entries(types).forEach(([d, L]) => L.forEach((name, i) => T.push({ id: uid() + i, domainId: d, name, order: i })));
   return {
-    v: 1, rev: 0, updated: 0,
+    v: 2, rev: 0, updated: 0,
     settings: {
       appName: 'Coaching',
       labels: { semaine: 'Semaine', banque: 'Banque', historique: 'Historique', techniques: 'Techniques', exercices: 'Exercices', echauffements: 'Échauffements', themes: 'Thèmes', aclasser: 'À classer' },
       week: [{ dow: 1, catId: 'c-str' }, { dow: 2, catId: 'c-lut' }, { dow: 4, catId: 'c-mma' }, { dow: 5, catId: 'c-gra' }, { dow: 6, fixed: 'Sparring', text: 'Échauffement\nSparring\nRetour au calme' }]
     },
     cats: [{ id: 'c-str', name: 'Striking MMA', domainId: 'd-str', order: 0 }, { id: 'c-lut', name: 'Lutte MMA', domainId: 'd-lut', order: 1 }, { id: 'c-mma', name: 'MMA', domainId: 'd-sho', order: 2 }, { id: 'c-gra', name: 'Grappling MMA', domainId: 'd-gra', order: 3 }],
-    domains: dom,
-    intentions: [{ id: 'i-att', name: 'Attaque', order: 0 }, { id: 'i-def', name: 'Défense', order: 1 }, { id: 'i-con', name: 'Contre', order: 2 }],
-    types: T, techniques: [], variants: [], links: [], exercises: [], warmups: [], themes: [],
-    cycles: {}, cycleLog: [], plans: {}, libres: [], files: {}
+    domains: dom, intentions: defaultIntentions(), types: defaultTypes(),
+    positions: POSITIONS.map((name, i) => ({ id: 'p' + i, name, order: i })),
+    techniques: [], variants: [], links: [], exercises: [], warmups: [], themes: [],
+    cycles: {}, cycleLog: [], plans: {}, libres: [], files: {}, parked: {}, hints: {}, trashQ: []
   };
 }
-let D = LS.get('data', null) || defaultData();
+// Mise à jour des données d'une version précédente de l'appli.
+function migrate(d) {
+  const def = defaultData();
+  ['positions', 'parked', 'hints', 'trashQ'].forEach(k => { if (!d[k]) d[k] = def[k]; });
+  if ((d.v || 1) < 2) {
+    if (!d.techniques.length && !d.variants.length) { d.intentions = defaultIntentions(); d.types = defaultTypes(); }
+    else if (!d.intentions.some(i => i.own)) { d.intentions.push(defaultIntentions()[3]); d.domains.forEach(dm => PRINCIPES.forEach((name, i) => d.types.push({ id: uid() + 'p' + i, domainId: dm.id, intentionId: 'i-pri', name, order: 50 + i }))); }
+    d.v = 2;
+  }
+  return d;
+}
+let D = migrate(LS.get('data', null) || defaultData());
 const CONN = LS.get('conn', { url: '', key: '' });
 const S = { inbox: [], driveFiles: null, online: false, syncing: false, libre: LS.get('libre', null), sel: {}, scroll: {}, lastSync: 0, err: '' };
 
@@ -257,7 +439,13 @@ const get = (coll, id) => D[coll].find(x => x.id === id);
 const L = k => D.settings.labels[k] || k;
 const domOf = id => get('domains', id);
 const catOf = id => get('cats', id);
-const techVariants = tid => D.variants.filter(v => v.techId === tid).sort(byOrder);
+const techVariants = tid => D.variants.filter(v => v.techId === tid || (v.alsoTechIds || []).includes(tid)).sort(byOrder);
+const ownVariants = tid => D.variants.filter(v => v.techId === tid).sort(byOrder);
+const typesFor = (dId, iId) => { const it = get('intentions', iId); return D.types.filter(y => y.domainId === dId && (it && it.own ? y.intentionId === it.id : !y.intentionId)).sort(byOrder); };
+const posOf = id => get('positions', id);
+const sideLabel = s => s === 'dessus' ? 'Au-dessus' : s === 'dessous' ? 'En dessous' : '';
+const posText = v => [posOf(v.positionId) && posOf(v.positionId).name, sideLabel(v.side)].filter(Boolean).join(' · ');
+const isGrap = dId => { const d = domOf(dId); return !!d && norm(d.name).indexOf('grappling') === 0; };
 const techExercises = tid => D.exercises.filter(e => (e.techIds || []).includes(tid));
 const techPath = t => { if (!t) return ''; const d = domOf(t.domainId), i = get('intentions', t.intentionId), y = get('types', t.typeId); return [d && d.name, i && i.name, y && y.name].filter(Boolean).join(' › '); };
 const firstFile = tid => { const v = techVariants(tid).find(x => x.fileId); return v ? v.fileId : null; };
@@ -310,12 +498,16 @@ function wantedPath(fileId) {
     return { path: [d && d.name, i && i.name, y && y.name, t.name].map(x => x || 'Sans nom'), name: t.name + ' – ' + v.name }; }
   const e = D.exercises.find(x => x.fileId === fileId);
   if (e) { const d = domOf(e.domainId); return { path: [d ? d.name : 'Exercices', 'Exercices'], name: e.name }; }
+  if (D.parked[fileId]) return { path: [INBOX], name: null };
   return null;
 }
+const INBOX = 'À classer';
 function pendingMoves() {
-  const ids = new Set(); D.variants.forEach(v => v.fileId && ids.add(v.fileId)); D.exercises.forEach(e => e.fileId && ids.add(e.fileId));
-  const out = [];
-  ids.forEach(id => { const w = wantedPath(id); if (!w) return; const f = D.files[id] || {}; if (JSON.stringify(f.path) !== JSON.stringify(w.path) || f.name !== w.name) out.push({ id, path: w.path, name: w.name }); });
+  const ids = new Set(); D.variants.forEach(v => v.fileId && ids.add(v.fileId)); D.exercises.forEach(e => e.fileId && ids.add(e.fileId)); Object.keys(D.parked).forEach(id => ids.add(id));
+  const trash = new Set(D.trashQ || []);
+  const v2 = (S.serverV || 1) >= 2;
+  const out = v2 ? (D.trashQ || []).map(id => ({ id, trash: true })) : [];
+  ids.forEach(id => { if (trash.has(id)) return; const w = wantedPath(id); if (!w) return; const f = D.files[id] || {}; if (w.name === null && !v2) return; if (JSON.stringify(f.path) !== JSON.stringify(w.path) || (w.name !== null && f.name !== w.name)) out.push({ id, path: w.path, name: w.name }); });
   return out;
 }
 async function pushServer() {
@@ -323,12 +515,20 @@ async function pushServer() {
   S.syncing = true;
   try {
     const moves = pendingMoves();
-    const j = await api('save', { data: D, moves }, 120000);
+    S.moving = moves.length;
+    const j = await api('save', { data: D, moves }, 340000);
     (j.moved || []).forEach(m => { D.files[m.id] = { path: m.path, name: m.name }; });
-    if ((j.moved || []).length) LS.set('data', D);
+    const gone = new Set(j.trashed || []);
+    if (gone.size) { D.trashQ = D.trashQ.filter(id => !gone.has(id)); gone.forEach(id => { delete D.parked[id]; delete D.hints[id]; delete D.files[id]; }); S.inbox = S.inbox.filter(f => !gone.has(f.id)); }
+    const done = (j.moved || []).length + gone.size;
+    if (done) LS.set('data', D);
     S.online = true; S.err = ''; S.lastSync = Date.now();
+    // Gros rangement : le serveur s'arrête au bout de 4 minutes, on relance pour la suite.
+    S.syncing = false; S.moving = 0;
+    if (done && done < moves.length) { clearTimeout(saveT); saveT = setTimeout(pushServer, 1500); }
+    if (done && gone.size) render();
   } catch (e) { S.online = false; S.err = String(e.message || e); }
-  S.syncing = false; if (location.hash.startsWith('#/reglages')) render();
+  S.syncing = false; S.moving = 0; if (location.hash.startsWith('#/reglages') || location.hash.startsWith('#/banque')) render();
 }
 function applyDriveFiles(files) {
   // Fichiers déplacés directement dans le Drive : on met l'appli à jour.
@@ -351,8 +551,9 @@ function applyDriveFiles(files) {
       const d = D.domains.find(x => norm(x.name) === norm(f.path[0])); if (d) { e.domainId = d.id; D.files[f.id] = { path: f.path, name: synced.name }; changed = true; }
     }
   });
-  const referenced = new Set(); D.variants.forEach(v => v.fileId && referenced.add(v.fileId)); D.exercises.forEach(x => x.fileId && referenced.add(x.fileId));
+  const referenced = new Set(D.trashQ || []); D.variants.forEach(v => v.fileId && referenced.add(v.fileId)); D.exercises.forEach(x => x.fileId && referenced.add(x.fileId));
   S.inbox = files.filter(f => !referenced.has(f.id));
+  S.inbox.forEach(f => { if (D.parked[f.id] && JSON.stringify(f.path) !== JSON.stringify([INBOX]) && D.files[f.id]) { delete D.parked[f.id]; } });
   if (changed) save(true);
 }
 async function loadServer(quiet) {
@@ -360,9 +561,9 @@ async function loadServer(quiet) {
   try {
     const j = await api('load', {}, 90000);
     S.online = true; S.err = '';
-    if (j.data && (j.data.updated || 0) > (D.updated || 0)) { D = Object.assign(defaultData(), j.data); LS.set('data', D); }
+    if (j.data && (j.data.updated || 0) > (D.updated || 0)) { D = migrate(Object.assign(defaultData(), j.data)); LS.set('data', D); }
     else if (!j.data || (j.data.updated || 0) < (D.updated || 0)) { pushServer(); }
-    applyDriveFiles(j.files || []);
+    S.serverV = j.v || 1; S.others = j.others || []; applyDriveFiles(j.files || []);
     S.lastSync = Date.now();
   } catch (e) { S.online = false; S.err = String(e.message || e); if (!quiet) toast('Connexion au Drive impossible'); }
   render();
@@ -445,6 +646,8 @@ function render() {
     if (r[0] === 'semaine') html = vWeek();
     else if (r[0] === 'seance') html = vSession(r[1]);
     else if (r[0] === 'libre') html = vLibre();
+    else if (r[0] === 'banque' && r[1] === 'position') html = vPosition(r[2]);
+    else if (r[0] === 'banque' && r[1] === 'auto') html = vAuto();
     else if (r[0] === 'banque') html = vBank(r[1] || 'techniques', r.slice(2));
     else if (r[0] === 'tech') html = vTech(r[1]);
     else if (r[0] === 'historique') html = vHist(r[1] || 'semaines');
@@ -620,14 +823,19 @@ function vBank(tab, path) {
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<span>${esc(d.name)}</span></div>`;
       h += `<div class="list" data-sort="intentions">${D.intentions.slice().sort(byOrder).map(i => { const n = D.techniques.filter(t => t.domainId === d.id && t.intentionId === i.id).length;
         return swRow('intention', i.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(i.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}`, sort: true }); }).join('')}</div>`;
+      if (isGrap(d.id)) {
+        const vs = D.variants.filter(v => { const t = get('techniques', v.techId); return t && t.domainId === d.id; });
+        h += `<div class="sec"><h3>Positions</h3></div><div class="list">${D.positions.slice().sort(byOrder).map(p => { const n = vs.filter(v => v.positionId === p.id).length;
+          return `<a class="row" href="#/banque/position/${p.id}" data-lp="position:${p.id}"><span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(p.name)}</span></span><span class="ct">${n}</span></a>`; }).join('')}</div>`;
+      }
       fab = `<button class="fab" data-act="addIntention" aria-label="Ajouter une intention">${ic('plus')}</button>`;
     } else if (!yId) {
       const d = domOf(dId), i = get('intentions', iId); if (!d || !i) return vBank('techniques', []);
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<span>${esc(i.name)}</span></div>`;
-      const ty = D.types.filter(y => y.domainId === d.id).sort(byOrder);
+      const ty = typesFor(d.id, i.id);
       h += ty.length ? `<div class="list" data-sort="types">${ty.map(y => { const n = D.techniques.filter(t => t.typeId === y.id && t.intentionId === i.id).length;
         return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}/${y.id}`, sort: true }); }).join('')}</div>` : `<div class="empty">Aucun type</div>`;
-      fab = `<button class="fab" data-act="addType" data-d="${d.id}" aria-label="Ajouter un type">${ic('plus')}</button>`;
+      fab = `<button class="fab" data-act="addType" data-d="${d.id}" data-i="${i.id}" aria-label="Ajouter un type">${ic('plus')}</button>`;
     } else {
       const d = domOf(dId), i = get('intentions', iId), y = get('types', yId); if (!d || !i || !y) return vBank('techniques', []);
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}/${i.id}">${esc(i.name)}</a>${ic('chev', 16)}<span>${esc(y.name)}</span></div>`;
@@ -650,7 +858,7 @@ function vBank(tab, path) {
     else if (!S.inbox.length) h += `<div class="empty">${S.syncing ? '<span class="spin"></span>' : ''}Tout est classé<button class="btn ghost" data-act="refreshDrive">${ic('refresh', 20)}Actualiser</button></div>`;
     else {
       const groups = {}; S.inbox.forEach(f => { const g = f.path.join(' › ') || 'Dossier principal'; (groups[g] = groups[g] || []).push(f); });
-      h += `<div style="display:flex;justify-content:flex-end;padding:8px 8px 0"><button class="ib" data-act="refreshDrive" aria-label="Actualiser">${ic('refresh', 22)}</button></div>`;
+      h += `<div style="display:flex;align-items:center;gap:8px;padding:12px 8px 0 16px"><button class="btn tonal" data-act="autoOpen" style="height:40px">${ic('check', 18)}Rangement automatique</button><span style="flex:1"></span><button class="ib" data-act="refreshDrive" aria-label="Actualiser">${ic('refresh', 22)}</button></div>`;
       Object.keys(groups).sort().forEach(g => {
         h += `<div class="sec" style="padding-top:8px"><h3>${esc(g)}</h3><span class="small mu">${groups[g].length}</span></div><div class="list">${groups[g].map(f => `<button class="row" data-act="classify" data-id="${esc(f.id)}">${thumbHtml(f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(f.name)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`).join('')}</div>`;
       });
@@ -666,6 +874,22 @@ function groupedList(items, kind, rowFn) {
   return out.join('');
 }
 
+/* ---------- Position (Grappling) ---------- */
+function vPosition(pid) {
+  const p = posOf(pid); if (!p) return bar('Position', true) + '<div class="empty">Position introuvable</div>';
+  const vs = D.variants.filter(v => v.positionId === p.id && get('techniques', v.techId));
+  let h = bar(p.name, true);
+  const sides = [['dessus', 'Au-dessus'], ['dessous', 'En dessous'], ['', 'Sans côté']];
+  sides.forEach(([sd, lab]) => {
+    const L0 = vs.filter(v => (v.side || '') === sd); if (!L0.length) return;
+    const byTech = {}; L0.forEach(v => { (byTech[v.techId] = byTech[v.techId] || []).push(v); });
+    h += `<div class="sec"><h3>${lab}</h3><span class="small mu">${L0.length}</span></div><div class="list">${Object.keys(byTech).map(tid => get('techniques', tid)).sort(byName).map(t => { const n = byTech[t.id].length;
+      return `<a class="row" href="#/tech/${t.id}">${thumbHtml(byTech[t.id][0].fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc((get('intentions', t.intentionId) || {}).name || '')} · ${n} variante${n > 1 ? 's' : ''}</span></span><span class="chev">${ic('chev', 20)}</span></a>`; }).join('')}</div>`;
+  });
+  if (!vs.length) h += `<div class="empty">Aucune variante dans cette position</div>`;
+  return `<main>${h}</main>${nav('banque')}`;
+}
+
 /* ---------- Technique ---------- */
 function vTech(id) {
   const t = get('techniques', id); if (!t) return bar('Technique', true) + '<div class="empty">Technique introuvable</div>';
@@ -678,7 +902,8 @@ function vTech(id) {
     h += `<div class="sec"><h3>Armes</h3>${t.armes ? `<span class="small mu">${esc(disciplinesOf(t))}</span>` : ''}</div><div class="chips scroll">${ARMES.map(([k, n]) => `<button class="chip ${t.armes === k ? 'on' : ''}" data-act="setArmes" data-id="${t.id}" data-v="${k}">${n}</button>`).join('')}</div>`;
   }
   h += `<div class="sec"><h3>Variantes</h3><button class="lk" data-act="addVariant" data-id="${t.id}">Ajouter</button></div>`;
-  h += vars.length ? `<div class="list" data-sort="variants">${vars.map(v => swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(v.name)}</span>${v.notes ? `<span class="t2">${esc(v.notes)}</span>` : ''}</span>`, { act: 'openVariant', sort: true })).join('')}</div>` : `<div class="pad small mu">Aucune variante</div>`;
+  h += vars.length ? `<div class="list" data-sort="variants">${vars.map(v => { const home = v.techId !== t.id ? get('techniques', v.techId) : null; const sub = [posText(v), home ? 'Rangée dans ' + techPath(home) + ' › ' + home.name : '', v.notes].filter(Boolean).join(' · ');
+    return swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(v.name)}</span>${sub ? `<span class="t2">${esc(sub)}</span>` : ''}</span>`, { act: 'openVariant', sort: !home }); }).join('')}</div>` : `<div class="pad small mu">Aucune variante</div>`;
   const links = techLinks(t.id);
   h += `<div class="sec"><h3>Techniques liées</h3><button class="lk" data-act="addLink" data-id="${t.id}">Ajouter</button></div>`;
   h += links.length ? `<div class="list">${links.map(x => swRow('link', x.l.id, `<span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(x.label)}</span><span class="t1">${esc(x.t.name)}</span></span><span class="chev">${ic('chev', 20)}</span>`, { href: '#/tech/' + x.t.id })).join('')}</div>` : `<div class="pad small mu">Aucune technique liée</div>`;
@@ -825,6 +1050,7 @@ function readForm() {
   const F = SHEET && SHEET.form; if (!F) return;
   const map = { fName: 'name', fText: 'text', fDom: 'domainId', fNotes: 'notes' };
   Object.entries(map).forEach(([id, k]) => { const el = $('#' + id); if (el) F.v[k] = el.value; });
+  document.querySelectorAll('[data-fv]').forEach(el => { F.v[el.dataset.fv] = el.value; });
 }
 const delBtn = F => F.isNew ? '' : `<button class="btn ghost" data-act="delCurrent" style="margin-right:auto;color:var(--err)">Supprimer</button>`;
 const vidBox = id => `<iframe class="vid" style="border-radius:12px" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
@@ -864,13 +1090,15 @@ function textItemForm(kind, e, F) {
 function variantForm(techId, e, F) {
   if (!F) {
     const isNew = !e; const item = e || { id: uid(), techId, name: '', notes: '', fileId: null, order: techVariants(techId).length };
-    F = { kind: 'variant', coll: 'variants', item, isNew, v: { name: item.name, notes: item.notes || '', fileId: item.fileId || null } };
-    F.commit = () => { const name = F.v.name.trim(); if (!name) return false; Object.assign(F.item, { name, notes: F.v.notes.trim(), fileId: F.v.fileId }); return true; };
+    F = { kind: 'variant', coll: 'variants', item, isNew, v: { name: item.name, notes: item.notes || '', fileId: item.fileId || null, p: item.positionId || '', s: item.side || '', also: (item.alsoTechIds || []).slice() } };
+    F.commit = () => { const name = F.v.name.trim(); if (!name) return false; Object.assign(F.item, { name, notes: F.v.notes.trim(), fileId: F.v.fileId, positionId: F.v.p, side: F.v.s, alsoTechIds: F.v.also.filter(x => x !== F.item.techId) }); return true; };
   }
   const v = F.v;
   openSheet({ title: F.isNew ? 'Nouvelle variante' : 'Variante', form: F, rebuild: () => variantForm(null, null, F),
     body: `<div class="field"><label for="fName">Nom</label><input id="fName" value="${esc(v.name)}" ${F.isNew && !v.name ? 'autofocus' : ''}></div>
     <div class="field"><label>Vidéo</label>${v.fileId ? vidBox(v.fileId) + `<div style="display:flex;gap:8px"><button class="btn ghost" data-act="fFile" style="height:40px">Changer</button><button class="btn ghost" data-act="fNoFile" style="height:40px">Retirer</button></div>` : `<button class="btn ghost" data-act="fFile" style="align-self:flex-start;height:40px">${ic('video', 18)}Choisir une vidéo</button>`}</div>
+    ${(() => { const t = get('techniques', F.item.techId); return t && isGrap(t.domainId) ? posFields(v.p, v.s, 'data-fv') : ''; })()}
+    <div class="field"><label>Aussi dans</label><div class="chips">${techChips(v.also)}</div><button class="btn ghost" data-act="fAlso" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>
     <div class="field"><label for="fNotes">Notes (facultatif)</label><textarea id="fNotes" rows="2">${esc(v.notes)}</textarea></div>`,
     foot: `${delBtn(F)}<button class="btn" data-act="formOk">Enregistrer</button>` });
 }
@@ -880,17 +1108,28 @@ function pickInboxFile(onPick, onCancel) {
   openSheet({ title: L('aclasser'), body: rows ? `<div class="list">${rows}</div>` : `<div class="empty">Aucune vidéo à classer</div>`, onPickFile: onPick, onClose: onCancel });
 }
 // Classer une vidéo
+const srcOf = f => D.hints[f.id] ? Object.assign({}, f, D.hints[f.id]) : f;
+// Transforme une proposition (des noms) en identifiants de l'appli. Ne crée rien.
+function resolveGuess(g) {
+  const out = { d: null, i: null, y: null, t: '', newT: '', p: '', s: g.side || '' };
+  const d = D.domains.find(x => norm(x.name) === norm(g.domain)); if (!d) return out; out.d = d.id;
+  const i = D.intentions.find(x => norm(x.name) === norm(g.intention)); if (i) out.i = i.id;
+  if (i) { const y = typesFor(d.id, i.id).find(x => norm(x.name) === norm(g.type)); if (y) out.y = y.id; }
+  if (out.y && g.tech) { const t = D.techniques.find(x => x.domainId === d.id && x.intentionId === out.i && x.typeId === out.y && norm(x.name) === norm(g.tech)); if (t) out.t = t.id; else { out.t = 'new'; out.newT = g.tech; } }
+  const p = D.positions.find(x => norm(x.name) === norm(g.position)); if (p) out.p = p.id;
+  return out;
+}
 function classifyForm(fileId, st) {
   const f = S.inbox.find(x => x.id === fileId); if (!f) return;
   if (!st) {
-    const guessD = D.domains.find(d => norm(d.name) === norm(f.path[0] || '')) || D.domains.slice().sort(byOrder)[0];
-    st = { kind: 'variant', d: guessD.id, i: D.intentions.slice().sort(byOrder)[0].id, y: null, t: '', newT: '', vName: f.name.replace(/\.[a-z0-9]{2,4}$/i, ''), techIds: [] };
-    if (f.path.length >= 2) { const i = D.intentions.find(x => norm(x.name) === norm(f.path[1])); if (i) st.i = i.id; }
-    if (f.path.length >= 3) { const y = D.types.find(x => x.domainId === st.d && norm(x.name) === norm(f.path[2])); if (y) st.y = y.id; }
-    if (f.path.length >= 4) { const t = D.techniques.find(x => x.domainId === st.d && x.typeId === st.y && x.intentionId === st.i && norm(x.name) === norm(f.path[3])); if (t) st.t = t.id; else { st.t = 'new'; st.newT = f.path[3]; } }
+    const g = AUTO.guess(srcOf(f)); const r = resolveGuess(g);
+    const d0 = D.domains.slice().sort(byOrder)[0];
+    st = { kind: g.kind === 'ex' ? 'ex' : 'variant', d: r.d || d0.id, i: r.i || D.intentions.slice().sort(byOrder)[0].id, y: r.y, t: r.t, newT: r.newT, p: r.p, s: r.s,
+      vName: g.variant || AUTO.base(f.name), techIds: [] };
+    if (g.kind === 'ex' && g.related) { const t = D.techniques.find(x => norm(x.name) === norm(g.related)); if (t) st.techIds = [t.id]; }
   }
   const draw = () => {
-    const types = D.types.filter(y => y.domainId === st.d).sort(byOrder); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
+    const types = typesFor(st.d, st.i); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
     const techs = D.techniques.filter(t => t.domainId === st.d && t.intentionId === st.i && t.typeId === st.y).sort(byName);
     if (st.t && st.t !== 'new' && !techs.find(t => t.id === st.t)) st.t = '';
     if (!st.t) st.t = techs.length ? techs[0].id : 'new';
@@ -901,14 +1140,102 @@ function classifyForm(fileId, st) {
       <div class="field"><label for="cfY">Type</label><select id="cfY" data-cf="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></div>
       <div class="field"><label for="cfT">Technique</label><select id="cfT" data-cf="t">${techs.map(t => `<option value="${t.id}" ${st.t === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}<option value="new" ${st.t === 'new' ? 'selected' : ''}>Nouvelle technique…</option></select></div>
       ${st.t === 'new' ? `<div class="field"><label for="cfNT">Nom de la technique</label><input id="cfNT" data-cfi="newT" value="${esc(st.newT)}" placeholder="Anaconda choke"></div>` : ''}
-      <div class="field"><label for="cfV">Nom de la variante</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>`;
+      <div class="field"><label for="cfV">Nom de la variante</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
+      ${isGrap(st.d) ? posFields(st.p, st.s, 'data-cf') : ''}`;
     } else {
       h += `<div class="field"><label for="cfV">Nom de l’exercice</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
       <div class="field"><label>Techniques reliées</label><div class="chips">${techChips(st.techIds)}</div><button class="btn ghost" data-act="cfTechs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`;
     }
     return h;
   };
-  openSheet({ title: 'Classer la vidéo', body: `${vidBox(fileId).replace('border-radius:12px', 'border-radius:0')}<div id="cfBody" style="padding-top:16px">${draw()}</div>`, foot: `<button class="btn" data-act="cfOk">Classer</button>`, cf: { st, draw, fileId } });
+  openSheet({ title: 'Classer la vidéo', body: `${vidBox(fileId).replace('border-radius:12px', 'border-radius:0')}<div id="cfBody" style="padding-top:16px">${draw()}</div>`, foot: `<button class="btn ghost" data-act="cfDel" style="margin-right:auto;color:var(--err)">Supprimer</button><button class="btn" data-act="cfOk">Classer</button>`, cf: { st, draw, fileId } });
+}
+// Position et côté (Grappling)
+function posFields(p, sd, attr) {
+  return `<div class="field"><label>Position</label><select ${attr}="p"><option value="">Aucune</option>${D.positions.slice().sort(byOrder).map(x => `<option value="${x.id}" ${p === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+  <div class="field"><label>Côté</label><select ${attr}="s"><option value="">Aucun</option><option value="dessus" ${sd === 'dessus' ? 'selected' : ''}>Au-dessus</option><option value="dessous" ${sd === 'dessous' ? 'selected' : ''}>En dessous</option></select></div>`;
+}
+// Crée la technique si besoin et ajoute la variante. Renvoie la variante.
+function addVariantTo(st, name, fileId) {
+  let tid = st.t;
+  if (tid === 'new') {
+    const tn = (st.newT || '').trim(); if (!tn) return null;
+    const ex = D.techniques.find(x => x.domainId === st.d && x.intentionId === st.i && x.typeId === st.y && norm(x.name) === norm(tn));
+    if (ex) tid = ex.id; else { const t = { id: uid(), name: tn, domainId: st.d, intentionId: st.i, typeId: st.y, armes: '', order: D.techniques.length }; D.techniques.push(t); tid = t.id; }
+  }
+  let nm = name; const taken = new Set(ownVariants(tid).map(v => norm(v.name))); let k = 2; while (taken.has(norm(nm))) nm = name + ' ' + (k++);
+  const v = { id: uid(), techId: tid, name: nm, notes: '', fileId, order: ownVariants(tid).length, positionId: st.p || '', side: st.s || '', alsoTechIds: [] };
+  D.variants.push(v); return v;
+}
+
+/* ---------- Classement automatique ---------- */
+// Prépare le rangement de toutes les vidéos à classer : proposition, doublons, vidéos pour deux endroits.
+function buildAuto() {
+  const items = []; const seen = {};
+  S.inbox.slice().sort((a, b) => (a.path.length - b.path.length) || a.name.localeCompare(b.name)).forEach(f => {
+    const src = srcOf(f); const key = norm(AUTO.base(f.name)) + '|' + (f.size || 0);
+    if (f.size && seen[key]) { items.push({ f, st: 'dup', of: seen[key], on: true }); return; }
+    if (f.size) seen[key] = f;
+    const g = AUTO.guess(src);
+    if (g.sure && g.kind !== 'skip') { const r = resolveGuess(g); if (r.d && (g.kind === 'ex' || (r.i && r.y && r.t))) { items.push({ f, st: g.kind === 'ex' ? 'ex' : 'ok', g, r, on: true }); return; } }
+    items.push({ f, st: 'park', g, on: true });
+  });
+  // Raccourcis Mac (« alias ») : la vidéo d'origine sera aussi affichée à cet endroit.
+  const byBase = {}; items.forEach(it => { if (it.st !== 'dup') byBase[norm(AUTO.base(it.f.name))] = it; });
+  D.variants.forEach(v => { if (v.fileId && D.files[v.fileId]) byBase[norm(D.files[v.fileId].name)] = byBase[norm(D.files[v.fileId].name)] || { classified: v }; });
+  const aliases = (S.others || []).filter(AUTO.isAlias).map(a => {
+    const target = byBase[norm(AUTO.base(a.name))]; const g = AUTO.guess(a); const r = resolveGuess(g);
+    return { a, target: target || null, g, r, on: true };
+  });
+  return { items, aliases };
+}
+function vAuto() {
+  if (!S.auto) S.auto = buildAuto();
+  const A = S.auto; const by = st => A.items.filter(x => x.st === st);
+  const ok = by('ok').concat(by('ex')), dup = by('dup'), park = by('park').filter(x => JSON.stringify(x.f.path) !== JSON.stringify([INBOX]));
+  const nOn = ok.filter(x => x.on).length + dup.filter(x => x.on).length + park.length + A.aliases.filter(x => x.on).length;
+  let h = bar('Rangement automatique', true);
+  const row = (it, i, title, sub) => `<button class="row" data-act="autoToggle" data-i="${i}" data-k="${it.a ? 'a' : 'i'}">${thumbHtml(it.f ? it.f.id : null) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(title)}</span><span class="t2">${esc(sub)}</span></span><span class="check ${it.on ? 'on' : ''}">${it.on ? ic('check', 18) : ''}</span></button>`;
+  const groups = {};
+  ok.forEach(it => { const g = it.g; const k = it.st === 'ex' ? g.domain + ' › ' + L('exercices') : [g.domain, g.intention, g.type, g.tech].join(' › '); (groups[k] = groups[k] || []).push(it); });
+  h += `<div class="pad small mu" style="padding-bottom:0">${ok.length} vidéo${ok.length > 1 ? 's' : ''} rangée${ok.length > 1 ? 's' : ''} · ${dup.length} doublon${dup.length > 1 ? 's' : ''} · ${A.aliases.length} pour deux endroits · ${park.length + by('park').length - park.length} à classer à la main</div>`;
+  Object.keys(groups).sort().forEach(k => {
+    h += `<div class="sec"><h3>${esc(k)}</h3><span class="small mu">${groups[k].length}</span></div><div class="list">${groups[k].map(it => row(it, A.items.indexOf(it), it.g.variant, [it.g.position, AUTO.sideLabel(it.g.side)].filter(Boolean).join(' · ') || it.f.path.join(' › '))).join('')}</div>`;
+  });
+  if (A.aliases.length) h += `<div class="sec"><h3>Pour deux endroits</h3><span class="small mu">${A.aliases.length}</span></div><div class="list">${A.aliases.map((x, i) => row(Object.assign({ f: x.target && x.target.f }, x), i, AUTO.base(x.a.name), x.target ? 'Aussi dans ' + [x.g.domain, x.g.type, x.g.tech].filter(Boolean).join(' › ') : 'Raccourci Mac sans la vidéo : supprimé')).join('')}</div>`;
+  if (dup.length) h += `<div class="sec"><h3>Doublons à supprimer</h3><span class="small mu">${dup.length}</span></div><div class="list">${dup.map(it => row(it, A.items.indexOf(it), it.f.name, it.f.path.join(' › '))).join('')}</div>`;
+  const pk = by('park');
+  if (pk.length) h += `<div class="sec"><h3>À classer à la main</h3><span class="small mu">${pk.length}</span></div><div class="list">${pk.map(it => `<div class="row">${thumbHtml(it.f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(it.f.name)}</span><span class="t2">${esc(it.f.path.join(' › ') || 'Dossier principal')}</span></span></div>`).join('')}</div>`;
+  h += `<div style="height:96px"></div>`;
+  return `<main>${h}</main><div class="dock"><button class="btn" data-act="autoGo" ${nOn ? '' : 'disabled'}>Tout ranger</button></div>`;
+}
+function applyAuto() {
+  const A = S.auto; let n = 0;
+  A.items.forEach(it => {
+    if (it.st === 'dup') { if (it.on) { D.trashQ.push(it.f.id); n++; } return; }
+    if (it.st === 'park') { if (JSON.stringify(it.f.path) !== JSON.stringify([INBOX])) { D.parked[it.f.id] = 1; D.hints[it.f.id] = { name: it.f.name, path: it.f.path }; n++; } return; }
+    if (!it.on) return;
+    if (it.st === 'ex') {
+      const rel = it.g.related ? D.techniques.filter(t => norm(t.name) === norm(it.g.related)).map(t => t.id) : [];
+      D.exercises.push({ id: uid(), name: it.g.variant, text: '', domainId: it.r.d, techIds: rel, fileId: it.f.id }); n++; return;
+    }
+    const r = resolveGuess(it.g); it.v = addVariantTo(Object.assign({}, r), it.g.variant, it.f.id); if (it.v) n++;
+  });
+  A.aliases.forEach(x => {
+    if (!x.on) return;
+    if (!x.target) { D.trashQ.push(x.a.id); n++; return; }
+    const v = x.target.v || x.target.classified; const fileId = x.target.f ? x.target.f.id : v && v.fileId;
+    if (x.g.kind === 'ex') { if (fileId && !D.exercises.some(e => e.fileId === fileId)) D.exercises.push({ id: uid(), name: x.g.variant, text: '', domainId: x.r.d, techIds: [], fileId }); }
+    else if (v) {
+      const r = resolveGuess(x.g);
+      if (r.y) { let tid = r.t; if (tid === 'new') { const t = { id: uid(), name: r.newT, domainId: r.d, intentionId: r.i, typeId: r.y, armes: '', order: D.techniques.length }; D.techniques.push(t); tid = t.id; }
+        if (tid && tid !== v.techId) { v.alsoTechIds = v.alsoTechIds || []; if (!v.alsoTechIds.includes(tid)) v.alsoTechIds.push(tid); } }
+    }
+    D.trashQ.push(x.a.id); n++;
+  });
+  const ref = new Set(D.trashQ); D.variants.forEach(v => v.fileId && ref.add(v.fileId)); D.exercises.forEach(e => e.fileId && ref.add(e.fileId));
+  S.inbox = S.inbox.filter(f => !ref.has(f.id)); S.others = (S.others || []).filter(o => !ref.has(o.id));
+  S.auto = null; save(true); return n;
 }
 
 /* ================= Actions ================= */
@@ -960,13 +1287,14 @@ const ACT = {
   // Banque
   addDomain() { prompt2('Nouveau domaine', '', v => { D.domains.push({ id: uid(), name: v, order: D.domains.length }); save(); }); },
   addIntention() { prompt2('Nouvelle intention', '', v => { D.intentions.push({ id: uid(), name: v, order: D.intentions.length }); save(); }); },
-  addType(el) { prompt2('Nouveau type', '', v => { D.types.push({ id: uid(), domainId: el.dataset.d, name: v, order: D.types.filter(y => y.domainId === el.dataset.d).length }); save(); }); },
+  addType(el) { const it = get('intentions', el.dataset.i); prompt2('Nouveau type', '', v => { const y = { id: uid(), domainId: el.dataset.d, name: v, order: typesFor(el.dataset.d, el.dataset.i).length }; if (it && it.own) y.intentionId = it.id; D.types.push(y); save(); }); },
   addTech(el) { const { d, i, y } = el.dataset; prompt2('Nouvelle technique', '', v => { const t = { id: uid(), name: v, domainId: d, intentionId: i, typeId: y, armes: '', order: D.techniques.length }; D.techniques.push(t); save(true); location.hash = '#/tech/' + t.id; }, { placeholder: 'Anaconda choke' }); },
   setArmes(el) { const t = get('techniques', el.dataset.id); t.armes = t.armes === el.dataset.v ? '' : el.dataset.v; haptic(); save(); },
   addVariant(el) { variantForm(el.dataset.id); },
   openVariant(el) { const v = get('variants', el.dataset.id); if (!v) return; if (v.fileId) playSheet(v.fileId, v.name); else variantForm(v.techId, v); },
   fFile() { readForm(); const F = SHEET.form, rb = SHEET.rebuild; pickInboxFile(id => { F.v.fileId = id; rb(); }, rb); },
   fNoFile() { readForm(); SHEET.form.v.fileId = null; SHEET.rebuild(); },
+  fAlso() { readForm(); const F = SHEET.form, rb = SHEET.rebuild; pickMany('Aussi dans', D.techniques.filter(t => t.id !== F.item.techId).sort(byName), F.v.also, ids => { F.v.also = ids; rb(); }, t => `<span style="font-size:16px">${esc(t.name)}</span><span class="small mu">${esc(techPath(t))}</span>`, rb); },
   addLink(el) { const t = get('techniques', el.dataset.id);
     menu('Type de lien', Object.entries(LINKS).map(([k, [lab]]) => ({ label: lab, sub: k === 'defense' ? 'La défense contre ' + t.name : k === 'contre' ? 'Le contre sur ' + t.name : 'Si ' + t.name + ' ne marche pas', fn: () => pickTech(lab, b => { if (!D.links.some(l => l.a === t.id && l.b === b.id && l.kind === k)) D.links.push({ id: uid(), a: t.id, b: b.id, kind: k }); save(); }, { exclude: [t.id] }) }))); },
   techMenu() { const t = get('techniques', route()[1]); if (t) lpMenu('tech', t.id); },
@@ -981,17 +1309,21 @@ const ACT = {
   formOk() { readForm(); const F = SHEET.form; if (F.commit() === false) { const n = $('#fName'); if (n) n.focus(); return; } if (F.isNew && F.coll && !D[F.coll].includes(F.item)) D[F.coll].push(F.item); closeSheet(); save(); toast('Enregistré'); },
   delCurrent() { const F = SHEET.form; closeSheet(); removeItem(F.kind, F.item.id, F.coll); },
   classify(el) { classifyForm(el.dataset.id); },
+  autoToggle(el) { const A = S.auto; if (!A) return; const it = el.dataset.k === 'a' ? A.aliases[+el.dataset.i] : A.items[+el.dataset.i]; if (!it) return; it.on = !it.on; haptic(); render(); },
+  autoGo() { const n = applyAuto(); toast(n + ' vidéo' + (n > 1 ? 's' : '') + ' en cours de rangement dans le Drive'); location.hash = '#/banque/techniques'; },
+  autoOpen() { if ((S.serverV || 1) < 2) { confirm2('Mets à jour le serveur Google', 'Dans script.google.com : colle le nouveau Code.gs, puis Déployer › Gérer les déploiements › crayon › Nouvelle version.', 'Réessayer', () => ACT.refreshDrive()); return; } S.auto = null; location.hash = '#/banque/auto'; },
+  cfDel() { const cf = SHEET.cf; const f = S.inbox.find(x => x.id === cf.fileId); confirm2('Supprimer cette vidéo ?', 'Elle part dans la corbeille du Drive.', 'Supprimer', () => { D.trashQ.push(cf.fileId); S.inbox = S.inbox.filter(x => x.id !== cf.fileId); save(); toast('Vidéo supprimée'); }); },
   cfKind(el) { const cf = SHEET.cf; readCf(); cf.st.kind = el.dataset.v; $('#cfBody').innerHTML = cf.draw(); },
   cfTechs() { readCf(); const cf = SHEET.cf; const back = () => classifyForm(cf.fileId, cf.st); pickMany('Techniques reliées', D.techniques.slice().sort(byName), cf.st.techIds, ids => { cf.st.techIds = ids; back(); }, t => `<span style="font-size:16px">${esc(t.name)}</span><span class="small mu">${esc(techPath(t))}</span>`, back); },
   cfOk() {
     const cf = SHEET.cf; readCf(); const st = cf.st; const name = (st.vName || '').trim(); if (!name) { $('#cfV').focus(); return; }
     if (st.kind === 'variant') {
-      let tid = st.t;
-      if (tid === 'new') { const tn = (st.newT || '').trim(); if (!tn) { $('#cfNT').focus(); return; } const t = { id: uid(), name: tn, domainId: st.d, intentionId: st.i, typeId: st.y, armes: '', order: D.techniques.length }; D.techniques.push(t); tid = t.id; }
       if (!st.y) { toast('Ajoute d’abord un type dans ce domaine'); return; }
-      D.variants.push({ id: uid(), techId: tid, name, notes: '', fileId: cf.fileId, order: techVariants(tid).length });
+      if (st.t === 'new' && !(st.newT || '').trim()) { $('#cfNT').focus(); return; }
+      if (!isGrap(st.d)) { st.p = ''; st.s = ''; }
+      addVariantTo(st, name, cf.fileId);
     } else D.exercises.push({ id: uid(), name, text: '', domainId: st.d, techIds: st.techIds, fileId: cf.fileId });
-    S.inbox = S.inbox.filter(f => f.id !== cf.fileId); closeSheet(); save(); toast('Vidéo classée');
+    delete D.parked[cf.fileId]; delete D.hints[cf.fileId]; S.inbox = S.inbox.filter(f => f.id !== cf.fileId); closeSheet(); save(); toast('Vidéo classée');
   },
   refreshDrive() { S.syncing = true; render(); loadServer().then(() => { S.syncing = false; render(); }); },
   // Réglages
@@ -1000,7 +1332,7 @@ const ACT = {
   addCat() { prompt2('Nouvelle catégorie', '', v => { D.cats.push({ id: uid(), name: v, domainId: D.domains[0].id, order: D.cats.length }); save(); }); },
   editCat(el) { const c = catOf(el.dataset.id); openSheet({ title: 'Catégorie', body: `<div class="field"><label for="fName">Nom</label><input id="fName" value="${esc(c.name)}"></div><div class="field"><label for="fDom">Pioche dans le domaine</label>${domainSelect('fDom', c.domainId)}</div>`, foot: `<button class="btn" data-act="formOk">Enregistrer</button>`, form: { kind: 'cat', item: c, st: {}, ok: () => { const n = $('#fName').value.trim(); if (!n) return false; c.name = n; c.domainId = $('#fDom').value; return true; } } }); },
   exportData() { const b = new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'coaching-' + iso(new Date()) + '.json'; a.click(); },
-  importData() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json,.json'; i.onchange = () => { const f = i.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.techniques) throw 0; confirm2('Remplacer toutes les données ?', 'Les données actuelles seront remplacées par celles du fichier.', 'Remplacer', () => { D = Object.assign(defaultData(), d); save(); toast('Données importées'); }); } catch (e) { toast('Fichier invalide'); } }); }; i.click(); },
+  importData() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json,.json'; i.onchange = () => { const f = i.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.techniques) throw 0; confirm2('Remplacer toutes les données ?', 'Les données actuelles seront remplacées par celles du fichier.', 'Remplacer', () => { D = migrate(Object.assign(defaultData(), d)); save(); toast('Données importées'); }); } catch (e) { toast('Fichier invalide'); } }); }; i.click(); },
   clearQ() { S.q = ''; render(); }
 };
 function readCf() { const cf = SHEET && SHEET.cf; if (!cf) return; document.querySelectorAll('[data-cf]').forEach(s => { cf.st[s.dataset.cf] = s.value; }); document.querySelectorAll('[data-cfi]').forEach(s => { cf.st[s.dataset.cfi] = s.value; }); }
@@ -1015,13 +1347,14 @@ function commitPlan() { if (S.ctx.mode === 'libre') { LS.set('libre', S.libre); 
 const KIND = {
   domain: { coll: 'domains', label: 'domaine' }, intention: { coll: 'intentions', label: 'intention' }, type: { coll: 'types', label: 'type' },
   tech: { coll: 'techniques', label: 'technique' }, variant: { coll: 'variants', label: 'variante' }, ex: { coll: 'exercises', label: 'exercice' },
-  warm: { coll: 'warmups', label: 'échauffement' }, theme: { coll: 'themes', label: 'thème' }, link: { coll: 'links', label: 'lien' }, libre: { coll: 'libres', label: 'séance' }, cat: { coll: 'cats', label: 'catégorie' }
+  warm: { coll: 'warmups', label: 'échauffement' }, theme: { coll: 'themes', label: 'thème' }, link: { coll: 'links', label: 'lien' }, libre: { coll: 'libres', label: 'séance' }, cat: { coll: 'cats', label: 'catégorie' }, position: { coll: 'positions', label: 'position' }
 };
 function blockers(kind, id) {
   if (kind === 'domain') { const n = D.techniques.filter(t => t.domainId === id).length; return n ? `Ce domaine contient ${n} technique(s).` : ''; }
   if (kind === 'intention') { const n = D.techniques.filter(t => t.intentionId === id).length; return n ? `Cette intention contient ${n} technique(s).` : ''; }
   if (kind === 'type') { const n = D.techniques.filter(t => t.typeId === id).length; return n ? `Ce type contient ${n} technique(s).` : ''; }
   if (kind === 'cat') { return D.settings.week.some(w => w.catId === id) ? 'Cette catégorie est dans ton planning.' : ''; }
+  if (kind === 'position') { const n = D.variants.filter(v => v.positionId === id).length; return n ? `Cette position contient ${n} variante(s).` : ''; }
   return '';
 }
 function removeItem(kind, id, collName) {
@@ -1032,7 +1365,7 @@ function removeItem(kind, id, collName) {
   if (kind === 'tech') { D.variants = D.variants.filter(v => v.techId !== id); D.links = D.links.filter(l => l.a !== id && l.b !== id); D.exercises.forEach(e => e.techIds = (e.techIds || []).filter(x => x !== id)); D.warmups.forEach(e => e.techIds = (e.techIds || []).filter(x => x !== id)); Object.keys(D.cycles).forEach(k => { if (D.cycles[k].techId === id) delete D.cycles[k]; }); }
   if (kind === 'ex') { D.themes.forEach(t => t.exIds = (t.exIds || []).filter(x => x !== id)); }
   save(); if (kind === 'tech' && route()[0] === 'tech') history.back();
-  toast(K.label.charAt(0).toUpperCase() + K.label.slice(1) + ' supprimé' + (['technique', 'variante', 'intention', 'séance', 'catégorie'].includes(K.label) ? 'e' : ''), 'Annuler', () => { D = JSON.parse(snap); save(); });
+  toast(K.label.charAt(0).toUpperCase() + K.label.slice(1) + ' supprimé' + (['technique', 'variante', 'intention', 'séance', 'catégorie', 'position'].includes(K.label) ? 'e' : ''), 'Annuler', () => { D = JSON.parse(snap); save(); });
 }
 function renameItem(kind, id) {
   const it = get(KIND[kind].coll, id); if (!it) return;
@@ -1040,7 +1373,7 @@ function renameItem(kind, id) {
 }
 function moveTech(id) {
   const t = get('techniques', id); const st = { d: t.domainId, i: t.intentionId, y: t.typeId };
-  const draw = () => { const types = D.types.filter(y => y.domainId === st.d).sort(byOrder); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
+  const draw = () => { const types = typesFor(st.d, st.i); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
     return `<div class="field"><label>Domaine</label><select data-mv="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
     <div class="field"><label>Intention</label><select data-mv="i">${D.intentions.slice().sort(byOrder).map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>
     <div class="field"><label>Type</label><select data-mv="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></div>`; };
@@ -1050,7 +1383,7 @@ ACT.mvOk = () => { const { st, t } = SHEET.mv; if (!st.y) { toast('Aucun type da
 function lpMenu(kind, id) {
   const K = KIND[kind]; if (!K) return;
   const items = [];
-  if (['domain', 'intention', 'type', 'tech', 'variant', 'cat'].includes(kind)) items.push({ label: 'Renommer', icon: 'note', fn: () => renameItem(kind, id) });
+  if (['domain', 'intention', 'type', 'tech', 'variant', 'cat', 'position'].includes(kind)) items.push({ label: 'Renommer', icon: 'note', fn: () => renameItem(kind, id) });
   if (kind === 'variant') items.push({ label: 'Modifier', icon: 'settings', fn: () => { const v = get('variants', id); variantForm(v.techId, v); } });
   if (kind === 'ex') items.push({ label: 'Modifier', icon: 'settings', fn: () => exerciseForm(get('exercises', id)) });
   if (kind === 'warm' || kind === 'theme') items.push({ label: 'Modifier', icon: 'settings', fn: () => textItemForm(kind, get(K.coll, id)) });
@@ -1126,7 +1459,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.week) { const dow = +t.dataset.week; D.settings.week = D.settings.week.filter(w => w.dow !== dow); if (t.value === 'fixe') D.settings.week.push({ dow, fixed: 'Séance fixe', text: '' }); else if (t.value !== 'repos') D.settings.week.push({ dow, catId: t.value }); save(); }
-  if (t.dataset.cf && SHEET && SHEET.cf) { readCf(); if (t.dataset.cf !== 't') { if (t.dataset.cf === 'd') SHEET.cf.st.y = null; SHEET.cf.st.t = ''; } $('#cfBody').innerHTML = SHEET.cf.draw(); }
+  if (t.dataset.cf && SHEET && SHEET.cf) { readCf(); const k = t.dataset.cf; if (k === 'd' || k === 'i' || k === 'y') { if (k === 'd') SHEET.cf.st.y = null; SHEET.cf.st.t = ''; } $('#cfBody').innerHTML = SHEET.cf.draw(); }
   if (t.dataset.mv && SHEET && SHEET.mv) { SHEET.mv.st[t.dataset.mv] = t.value; $('#mvBody').innerHTML = SHEET.mv.draw(); }
 });
 // Glisser depuis le bord gauche pour revenir
