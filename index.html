@@ -183,7 +183,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.10';
+const APP_V = '2026-12-12.11';
 
 /* ================= Icônes ================= */
 const P = {
@@ -542,9 +542,9 @@ async function pushServer() {
   if (!CONN.url || S.syncing) { if (S.syncing) { clearTimeout(saveT); saveT = setTimeout(pushServer, 1500); } return; }
   S.syncing = true;
   try {
-    const moves = pendingMoves();
+    const moves = pendingMoves().slice(0, 25);
     S.moving = moves.length;
-    const j = await api('save', { data: D, moves }, 340000);
+    const j = await apiRetry('save', { data: D, moves }, 90000, 2);
     (j.moved || []).forEach(m => { D.files[m.id] = { path: m.path, name: m.name }; });
     const gone = new Set(j.trashed || []);
     if (gone.size) { D.trashQ = D.trashQ.filter(id => !gone.has(id)); gone.forEach(id => { delete D.parked[id]; delete D.hints[id]; delete D.files[id]; }); S.inbox = S.inbox.filter(f => !gone.has(f.id)); }
@@ -553,7 +553,7 @@ async function pushServer() {
     S.online = true; S.err = ''; S.lastSync = Date.now();
     // Gros rangement : le serveur s'arrête au bout de 4 minutes, on relance pour la suite.
     S.syncing = false; S.moving = 0;
-    if (done && done < moves.length) { clearTimeout(saveT); saveT = setTimeout(pushServer, 1500); }
+    if (done && pendingMoves().length) { clearTimeout(saveT); saveT = setTimeout(pushServer, 1500); }
     if (done && gone.size) render();
   } catch (e) {
     const m = String(e.message || e);
@@ -596,14 +596,59 @@ function loadServer(quiet) {
   render();
   return S.loading;
 }
+// Demande courte, réessayée en cas de coupure : l'iPhone abandonne les demandes trop longues.
+async function apiRetry(action, payload, timeout, n) {
+  for (let i = 0; ; i++) {
+    try { return await api(action, payload, timeout); }
+    catch (e) { if (i >= n || /Clé incorrecte|Action inconnue/.test(String(e.message || e))) throw e; await new Promise(r => setTimeout(r, 1500 + i * 2500)); }
+  }
+}
+// Parcourt le Drive dossier par dossier (4 demandes à la fois).
+async function walkDrive(rootId) {
+  const files = [], others = [], nodes = {};
+  const queue = [{ id: rootId, path: [], parent: null }];
+  let active = 0, failed = null;
+  await new Promise((resolve) => {
+    const next = () => {
+      if (failed) { if (!active) resolve(); return; }
+      if (!queue.length && !active) { resolve(); return; }
+      while (active < 4 && queue.length) {
+        const n = queue.shift(); active++;
+        apiRetry('list', { folder: n.id }, 60000, 3).then(r => {
+          nodes[n.id] = { parent: n.parent, path: n.path, count: r.count || 0, kids: (r.folders || []).map(f => f.id) };
+          (r.videos || []).forEach(f => files.push(Object.assign(f, { path: n.path })));
+          (r.others || []).forEach(f => others.push(Object.assign(f, { path: n.path })));
+          (r.folders || []).forEach(f => queue.push({ id: f.id, path: n.path.concat([f.name]), parent: n.id }));
+        }).catch(e => { failed = e; }).finally(() => { active--; next(); });
+      }
+    };
+    next();
+  });
+  if (failed) throw failed;
+  // Dossiers vides (sans les domaines ni « À classer ») : on garde seulement le plus haut de chaque branche.
+  const isEmpty = id => { const n = nodes[id]; return n && !n.count && n.kids.every(isEmpty); };
+  const keep = DOMAINS_KEEP();
+  const empty = Object.keys(nodes).filter(id => {
+    const n = nodes[id]; if (!n.parent) return false;
+    if (n.path.length === 1 && keep.includes(n.path[0])) return false;
+    if (!isEmpty(id)) return false;
+    const p = nodes[n.parent]; return !p.parent || (p.path.length === 1 && keep.includes(p.path[0])) || !isEmpty(n.parent);
+  });
+  return { files, others, empty };
+}
+function DOMAINS_KEEP() { return ['Striking MMA', 'Lutte MMA', 'Grappling MMA', 'Shootboxing', INBOX]; }
 async function loadOnce(quiet, tries) {
   try {
-    const j = await api('load', {}, 330000);
+    let j, scan = null;
+    try { j = await apiRetry('data', {}, 60000, 2); }
+    catch (e) { if (!/Action inconnue/.test(String(e.message || e))) throw e; j = await api('load', {}, 330000); }
+    if (j.root) scan = await walkDrive(j.root);
     S.online = true; S.err = ''; S.loaded = true;
     if (j.data && (j.data.updated || 0) > (D.updated || 0)) { D = migrate(Object.assign(defaultData(), j.data)); LS.set('data', D); }
     else if (!j.data || (j.data.updated || 0) < (D.updated || 0)) { pushServer(); }
-    S.serverV = j.v || 1; S.others = j.others || [];
-    const files = (j.files || []).filter(f => !/^(\.|desktop\.ini$|thumbs\.db$|icon\r?$)/i.test(f.name || ''));
+    S.serverV = j.v || 1; S.others = scan ? scan.others : (j.others || []);
+    if (scan && scan.empty.length) api('prune', { ids: scan.empty }, 60000).catch(() => {});
+    const files = ((scan ? scan.files : j.files) || []).filter(f => !/^(\.|desktop\.ini$|thumbs\.db$|icon\r?$)/i.test(f.name || ''));
     applyDriveFiles(files);
     // Gardé sur le téléphone : à la prochaine ouverture, les vidéos s'affichent tout de suite.
     LS.set('drive', { files, others: S.others, v: S.serverV, at: Date.now() });

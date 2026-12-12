@@ -29,7 +29,7 @@ function setup() {
 
 /* ---------- Appli web ---------- */
 function doGet() {
-  return out_({ ok: true, app: 'Coaching', v: 3 });
+  return out_({ ok: true, app: 'Coaching', v: 4 });
 }
 
 function doPost(e) {
@@ -37,13 +37,27 @@ function doPost(e) {
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'Requête illisible' }); }
   const key = PropertiesService.getScriptProperties().getProperty('KEY');
   if (!key || req.key !== key) return out_({ ok: false, error: 'Clé incorrecte' });
+  // Lecture rapide, en petites demandes : les données, puis un dossier à la fois.
+  if (req.action === 'data') {
+    try { return out_({ ok: true, v: 4, data: readData_(), root: rootFolder_().getId() }); }
+    catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
+  }
+  if (req.action === 'list') {
+    try { return out_(Object.assign({ ok: true, v: 4 }, listFolder_(req.folder))); }
+    catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
+  }
+  if (req.action === 'prune') {
+    const done = [];
+    (req.ids || []).slice(0, 100).forEach(function (id) { try { if (pruneFolder_(id)) done.push(id); } catch (e) {} });
+    return out_({ ok: true, v: 4, pruned: done });
+  }
   if (req.action === 'load') {
     // La lecture ne bloque personne : seul le ménage des dossiers vides attend son tour.
     try {
       const list = listVideos_();
       const lock = LockService.getScriptLock();
       if (lock.tryLock(1000)) { try { cleanEmpty_(rootFolder_(), 0); } finally { lock.releaseLock(); } }
-      return out_({ ok: true, v: 3, data: readData_(), files: list.videos, others: list.others });
+      return out_({ ok: true, v: 4, data: readData_(), files: list.videos, others: list.others });
     } catch (err) {
       return out_({ ok: false, error: String(err && err.message || err) });
     }
@@ -54,7 +68,7 @@ function doPost(e) {
     (req.ids || []).slice(0, 50).forEach(function (id) {
       try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); done.push(id); } catch (e) {}
     });
-    return out_({ ok: true, v: 3, shared: done });
+    return out_({ ok: true, v: 4, shared: done });
   }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(60000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
@@ -62,8 +76,7 @@ function doPost(e) {
     if (req.action === 'save') {
       if (req.data) writeData_(req.data);
       const res = applyMoves_(req.moves || []);
-      if (res.moved.length || res.trashed.length) cleanEmpty_(rootFolder_(), 0);
-      return out_({ ok: true, v: 3, moved: res.moved, trashed: res.trashed });
+      return out_({ ok: true, v: 4, moved: res.moved, trashed: res.trashed });
     }
     return out_({ ok: false, error: 'Action inconnue' });
   } catch (err) {
@@ -137,6 +150,46 @@ function listVideos_() {
   return { videos: videos, others: others };
 }
 
+/* Un seul dossier : ses vidéos, ses raccourcis et ses sous-dossiers. */
+function listFolder_(id) {
+  const root = rootFolder_();
+  const folder = id ? DriveApp.getFolderById(id) : root;
+  const videos = [], others = [], folders = [];
+  let count = 0;
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    const name = f.getName();
+    if (JUNK.test(name)) { try { f.setTrashed(true); } catch (e) {} continue; }
+    count++;
+    const mime = f.getMimeType() || '';
+    if (mime.indexOf('video/') === 0 || VIDEO_EXT.test(name)) videos.push({ id: f.getId(), name: name, size: f.getSize() });
+    else if ((/\salias$/i.test(name) || (mime === 'application/octet-stream' && name.indexOf('.') < 0)) && f.getSize() < 20000) others.push({ id: f.getId(), name: name, size: f.getSize() });
+  }
+  const subs = folder.getFolders();
+  while (subs.hasNext()) { const s = subs.next(); folders.push({ id: s.getId(), name: s.getName() }); }
+  return { videos: videos, others: others, folders: folders, count: count };
+}
+
+/* Met un dossier vide à la corbeille (jamais « Coaching », les domaines ni « À classer »). */
+function pruneFolder_(id) {
+  const root = rootFolder_();
+  if (id === root.getId()) return false;
+  const f = DriveApp.getFolderById(id);
+  const parents = f.getParents();
+  if (parents.hasNext() && parents.next().getId() === root.getId() && DOMAINS.concat([INBOX]).indexOf(f.getName()) >= 0) return false;
+  const empty = folder => {
+    const files = folder.getFiles();
+    while (files.hasNext()) { if (!JUNK.test(files.next().getName())) return false; }
+    const subs = folder.getFolders();
+    while (subs.hasNext()) { if (!empty(subs.next())) return false; }
+    return true;
+  };
+  if (!empty(f)) return false;
+  f.setTrashed(true);
+  return true;
+}
+
 /* Range les vidéos demandées par l'appli, ou les met à la corbeille. */
 function applyMoves_(moves) {
   const moved = [], trashed = [];
@@ -144,7 +197,7 @@ function applyMoves_(moves) {
   const cache = {};
   const folderFor = path => { const k = path.map(clean_).join('/'); if (!cache[k]) cache[k] = ensurePath_(path); return cache[k]; };
   moves.forEach(m => {
-    if (Date.now() - start > 240000) return; // le reste sera fait à l'envoi suivant
+    if (Date.now() - start > 40000) return; // le reste sera fait à l'envoi suivant
     try {
       const file = DriveApp.getFileById(m.id);
       if (m.trash) { file.setTrashed(true); trashed.push(m.id); return; }
