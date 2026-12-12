@@ -183,7 +183,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.7';
+const APP_V = '2026-12-12.8';
 
 /* ================= Icônes ================= */
 const P = {
@@ -600,7 +600,11 @@ async function loadOnce(quiet, tries) {
     S.online = true; S.err = ''; S.loaded = true;
     if (j.data && (j.data.updated || 0) > (D.updated || 0)) { D = migrate(Object.assign(defaultData(), j.data)); LS.set('data', D); }
     else if (!j.data || (j.data.updated || 0) < (D.updated || 0)) { pushServer(); }
-    S.serverV = j.v || 1; S.others = j.others || []; applyDriveFiles((j.files || []).filter(f => !/^(\.|desktop\.ini$|thumbs\.db$|icon\r?$)/i.test(f.name || '')));
+    S.serverV = j.v || 1; S.others = j.others || [];
+    const files = (j.files || []).filter(f => !/^(\.|desktop\.ini$|thumbs\.db$|icon\r?$)/i.test(f.name || ''));
+    applyDriveFiles(files);
+    // Gardé sur le téléphone : à la prochaine ouverture, les vidéos s'affichent tout de suite.
+    LS.set('drive', { files, others: S.others, v: S.serverV, at: Date.now() });
     S.lastSync = Date.now();
   } catch (e) {
     const m = String(e.message || e);
@@ -1031,7 +1035,7 @@ function vSettings() {
   });
   h += `<div class="sec"><h3>Catégories de séance</h3><button class="lk" data-act="addCat">Ajouter</button></div><div class="list" data-sort="cats">${D.cats.slice().sort(byOrder).map(c => swRow('cat', c.id, `<span class="tt"><span class="t1">${esc(c.name)}</span><span class="t2">${esc((domOf(c.domainId) || {}).name || '')}</span></span>`, { act: 'editCat', sort: true })).join('')}</div>`;
   h += `<div class="sec"><h3>Google Drive</h3></div>`;
-  h += `<div class="pad"><div class="status">${CONN.url ? `<span class="dot ${S.online ? 'ok' : ''}"></span>${S.loading ? 'Chargement du Drive…' : S.online ? 'Connecté' : S.syncing ? 'Connexion…' : 'Hors ligne'}${S.lastSync ? `<span class="mu">· ${new Date(S.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>` : ''}` : '<span class="dot"></span>Non connecté'}</div>${S.err && CONN.url && !S.loading ? `<div class="small" style="color:var(--err);margin-top:6px">${esc(S.err)}</div>` : ''}</div>`;
+  h += `<div class="pad"><div class="status">${CONN.url ? `<span class="dot ${S.online ? 'ok' : ''}"></span>${S.loading && !S.online ? 'Chargement du Drive…' : S.online ? 'Connecté' : S.syncing ? 'Connexion…' : 'Hors ligne'}${S.lastSync ? `<span class="mu">· ${new Date(S.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>` : ''}` : '<span class="dot"></span>Non connecté'}</div>${S.err && CONN.url && !S.loading ? `<div class="small" style="color:var(--err);margin-top:6px">${esc(S.err)}</div>` : ''}</div>`;
   h += `<div class="field"><label for="cUrl">Adresse du serveur</label><input id="cUrl" value="${esc(CONN.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <div class="field"><label for="cKey">Clé</label><input id="cKey" value="${esc(CONN.key)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <div class="pad" style="display:flex;gap:12px;padding-top:8px"><button class="btn" data-act="connect">${CONN.url ? 'Reconnecter' : 'Connecter'}</button>${CONN.url ? `<button class="btn ghost" data-act="disconnect">Déconnecter</button>` : ''}</div>`;
@@ -1390,7 +1394,7 @@ const ACT = {
   refreshDrive() { S.syncing = true; render(); loadServer().then(() => { S.syncing = false; render(); }); },
   // Réglages
   connect() { const url = $('#cUrl').value.trim(), key = $('#cKey').value.trim(); if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('Adresse invalide'); return; } CONN.url = url; CONN.key = key; LS.set('conn', CONN); S.syncing = true; render(); loadServer().then(() => { S.syncing = false; toast(S.online ? 'Drive connecté' : 'Connexion impossible'); render(); }); },
-  disconnect() { CONN.url = ''; CONN.key = ''; LS.set('conn', CONN); S.online = false; S.inbox = []; render(); },
+  disconnect() { CONN.url = ''; CONN.key = ''; LS.set('conn', CONN); LS.set('drive', null); S.online = false; S.inbox = []; render(); },
   addCat() { prompt2('Nouvelle catégorie', '', v => { D.cats.push({ id: uid(), name: v, domainId: D.domains[0].id, order: D.cats.length }); save(); }); },
   editCat(el) { const c = catOf(el.dataset.id); openSheet({ title: 'Catégorie', body: `<div class="field"><label for="fName">Nom</label><input id="fName" value="${esc(c.name)}"></div><div class="field"><label for="fDom">Pioche dans le domaine</label>${domainSelect('fDom', c.domainId)}</div>`, foot: `<button class="btn" data-act="formOk">Enregistrer</button>`, form: { kind: 'cat', item: c, st: {}, ok: () => { const n = $('#fName').value.trim(); if (!n) return false; c.name = n; c.domainId = $('#fDom').value; return true; } } }); },
   exportData() { const b = new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'coaching-' + iso(new Date()) + '.json'; a.click(); },
@@ -1535,7 +1539,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && CO
 /* ================= Démarrage ================= */
 if (!D.settings || !D.cats) D = Object.assign(defaultData(), D);
 render();
-if (CONN.url) loadServer(true);
+if (CONN.url) {
+  const c = LS.get('drive', null);
+  if (c && c.files) { S.serverV = c.v || 1; S.others = c.others || []; applyDriveFiles(c.files); S.online = true; S.lastSync = c.at || 0; render(); }
+  loadServer(true);
+}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 setInterval(async () => { try { const r = await fetch('index.html?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/const APP_V = '([^']+)'/); if (m && m[1] !== APP_V && !SHEET) location.reload(); } catch (e) {} }, 5 * 60 * 1000);
 </script>

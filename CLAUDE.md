@@ -30,6 +30,7 @@ Appli web (PWA) de Saïkou, coach de MMA, pour préparer ses cours : banque de t
 - **C'est lui qui décide** : une technique reste en cours dans sa discipline jusqu'à ce qu'il appuie sur « Nouvelle technique » (affichage « Semaine N », sans total). La séance affiche toutes les variantes et tous les exercices reliés ; il choisit lui-même chaque semaine. Le générateur propose seulement : une technique (d'abord celles pas vues depuis longtemps), un échauffement, un thème.
 - Séances libres (cours privé, autre club) : générées au hasard, ne touchent jamais le planning ni les techniques en cours, rangées à part dans l'Historique.
 - Pas de niveaux (débutant, etc.) pour l'instant, ni de groupes d'élèves.
+- Toujours connecté : à l'ouverture, l'appli affiche tout de suite la dernière liste de vidéos gardée sur le téléphone (`ac-drive`) et se met à jour en arrière-plan, sans écran de chargement.
 - Gratuit uniquement.
 - **Le Drive doit toujours être propre** : pas de dossiers inutiles ni en double, pas de fichiers système, pas de doublons, pas de gigas pour rien. Tout ce qu'il change dans l'appli se répercute dans le Drive. Le dossier « Coaching/À classer » est le dossier d'arrivée de ses vidéos brutes ; il n'est jamais supprimé.
 
