@@ -181,7 +181,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.4';
+const APP_V = '2026-12-12.5';
 
 /* ================= Icônes ================= */
 const P = {
@@ -510,7 +510,9 @@ function pendingMoves() {
   ids.forEach(id => { if (trash.has(id)) return; const w = wantedPath(id); if (!w) return; const f = D.files[id] || {}; if (w.name === null && !v2) return; if (JSON.stringify(f.path) !== JSON.stringify(w.path) || (w.name !== null && f.name !== w.name)) out.push({ id, path: w.path, name: w.name }); });
   return out;
 }
+const BUSY = /occupé/i;
 async function pushServer() {
+  if (CONN.url && (S.loading || !S.loaded)) { clearTimeout(saveT); saveT = setTimeout(pushServer, 3000); return; }
   if (!CONN.url || S.syncing) { if (S.syncing) { clearTimeout(saveT); saveT = setTimeout(pushServer, 1500); } return; }
   S.syncing = true;
   try {
@@ -527,7 +529,11 @@ async function pushServer() {
     S.syncing = false; S.moving = 0;
     if (done && done < moves.length) { clearTimeout(saveT); saveT = setTimeout(pushServer, 1500); }
     if (done && gone.size) render();
-  } catch (e) { S.online = false; S.err = String(e.message || e); }
+  } catch (e) {
+    const m = String(e.message || e);
+    if (BUSY.test(m)) { clearTimeout(saveT); saveT = setTimeout(pushServer, 10000); }
+    else { S.online = false; S.err = m; }
+  }
   S.syncing = false; S.moving = 0; if (location.hash.startsWith('#/reglages') || location.hash.startsWith('#/banque')) render();
 }
 function applyDriveFiles(files) {
@@ -556,17 +562,29 @@ function applyDriveFiles(files) {
   S.inbox.forEach(f => { if (D.parked[f.id] && JSON.stringify(f.path) !== JSON.stringify([INBOX]) && D.files[f.id]) { delete D.parked[f.id]; } });
   if (changed) save(true);
 }
-async function loadServer(quiet) {
-  if (!CONN.url) return;
+function loadServer(quiet) {
+  if (!CONN.url) return Promise.resolve();
+  // Une seule lecture à la fois : le Drive met du temps à lister toutes les vidéos.
+  if (S.loading) return S.loading;
+  S.loading = loadOnce(quiet, 0).finally(() => { S.loading = null; render(); });
+  render();
+  return S.loading;
+}
+async function loadOnce(quiet, tries) {
   try {
-    const j = await api('load', {}, 90000);
-    S.online = true; S.err = '';
+    const j = await api('load', {}, 330000);
+    S.online = true; S.err = ''; S.loaded = true;
     if (j.data && (j.data.updated || 0) > (D.updated || 0)) { D = migrate(Object.assign(defaultData(), j.data)); LS.set('data', D); }
     else if (!j.data || (j.data.updated || 0) < (D.updated || 0)) { pushServer(); }
     S.serverV = j.v || 1; S.others = j.others || []; applyDriveFiles(j.files || []);
     S.lastSync = Date.now();
-  } catch (e) { S.online = false; S.err = String(e.message || e); if (!quiet) toast('Connexion au Drive impossible'); }
-  render();
+  } catch (e) {
+    const m = String(e.message || e);
+    // Serveur occupé par une autre demande : on attend et on réessaie, sans afficher d'erreur.
+    if (BUSY.test(m) && tries < 12) { await new Promise(r => setTimeout(r, 8000 + tries * 4000)); return loadOnce(quiet, tries + 1); }
+    S.online = false; S.err = /abort/i.test(m) ? 'Le Drive met trop de temps à répondre, réessaie' : m;
+    if (!quiet) toast('Connexion au Drive impossible');
+  }
 }
 
 /* ================= Générateur ================= */
@@ -990,7 +1008,7 @@ function vSettings() {
   });
   h += `<div class="sec"><h3>Catégories de séance</h3><button class="lk" data-act="addCat">Ajouter</button></div><div class="list" data-sort="cats">${D.cats.slice().sort(byOrder).map(c => swRow('cat', c.id, `<span class="tt"><span class="t1">${esc(c.name)}</span><span class="t2">${esc((domOf(c.domainId) || {}).name || '')}</span></span>`, { act: 'editCat', sort: true })).join('')}</div>`;
   h += `<div class="sec"><h3>Google Drive</h3></div>`;
-  h += `<div class="pad"><div class="status">${CONN.url ? `<span class="dot ${S.online ? 'ok' : ''}"></span>${S.online ? 'Connecté' : S.syncing ? 'Connexion…' : 'Hors ligne'}${S.lastSync ? `<span class="mu">· ${new Date(S.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>` : ''}` : '<span class="dot"></span>Non connecté'}</div>${S.err && CONN.url ? `<div class="small" style="color:var(--err);margin-top:6px">${esc(S.err)}</div>` : ''}</div>`;
+  h += `<div class="pad"><div class="status">${CONN.url ? `<span class="dot ${S.online ? 'ok' : ''}"></span>${S.loading ? 'Chargement du Drive…' : S.online ? 'Connecté' : S.syncing ? 'Connexion…' : 'Hors ligne'}${S.lastSync ? `<span class="mu">· ${new Date(S.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>` : ''}` : '<span class="dot"></span>Non connecté'}</div>${S.err && CONN.url && !S.loading ? `<div class="small" style="color:var(--err);margin-top:6px">${esc(S.err)}</div>` : ''}</div>`;
   h += `<div class="field"><label for="cUrl">Adresse du serveur</label><input id="cUrl" value="${esc(CONN.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <div class="field"><label for="cKey">Clé</label><input id="cKey" value="${esc(CONN.key)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <div class="pad" style="display:flex;gap:12px;padding-top:8px"><button class="btn" data-act="connect">${CONN.url ? 'Reconnecter' : 'Connecter'}</button>${CONN.url ? `<button class="btn ghost" data-act="disconnect">Déconnecter</button>` : ''}</div>`;

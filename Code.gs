@@ -37,14 +37,20 @@ function doPost(e) {
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'Requête illisible' }); }
   const key = PropertiesService.getScriptProperties().getProperty('KEY');
   if (!key || req.key !== key) return out_({ ok: false, error: 'Clé incorrecte' });
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(25000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
-  try {
-    if (req.action === 'load') {
+  if (req.action === 'load') {
+    // La lecture ne bloque personne : seul le ménage des dossiers vides attend son tour.
+    try {
       const list = listVideos_();
-      cleanEmpty_(rootFolder_(), 0);
+      const lock = LockService.getScriptLock();
+      if (lock.tryLock(1000)) { try { cleanEmpty_(rootFolder_(), 0); } finally { lock.releaseLock(); } }
       return out_({ ok: true, v: 2, data: readData_(), files: list.videos, others: list.others });
+    } catch (err) {
+      return out_({ ok: false, error: String(err && err.message || err) });
     }
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(60000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
+  try {
     if (req.action === 'save') {
       if (req.data) writeData_(req.data);
       const res = applyMoves_(req.moves || []);
