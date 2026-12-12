@@ -190,7 +190,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.17';
+const APP_V = '2026-12-12.18';
 
 /* ================= Icônes ================= */
 const P = {
@@ -481,6 +481,19 @@ function ensureShared(id) {
     document.querySelectorAll(`video[data-vid="${id}"]`).forEach(v => { if (v.dataset.failed) { v.dataset.failed = ''; v.dataset.retry = '1'; v.src = rawUrl(id, Date.now()); v.load(); } });
   }).catch(() => {}).finally(() => sharing.delete(id));
 }
+// Revue : les 20 vidéos suivantes sont partagées d'avance, et la suivante commence à se charger.
+function prepareNext(ids) {
+  const todo = ids.filter(id => !SHARED.has(id) && !sharing.has(id));
+  if (todo.length && CONN.url && (S.serverV || 1) >= 3) {
+    todo.forEach(id => sharing.add(id));
+    api('share', { ids: todo }, 60000).then(j => { (j.shared || []).forEach(id => SHARED.add(id)); localStorage.setItem('ac-shared', JSON.stringify([...SHARED])); })
+      .catch(() => {}).finally(() => todo.forEach(id => sharing.delete(id)));
+  }
+  if (!CONN.vkey || !ids[0]) return;
+  let pre = document.getElementById('preNext');
+  if (!pre) { pre = document.createElement('video'); pre.id = 'preNext'; pre.muted = true; pre.preload = 'auto'; pre.setAttribute('playsinline', ''); pre.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px'; document.body.appendChild(pre); }
+  if (pre.dataset.pre !== ids[0]) { pre.dataset.pre = ids[0]; pre.src = rawUrl(ids[0]); pre.load(); }
+}
 // Lecteur natif de l'iPhone (lumineux, plein écran) ; si Google refuse le fichier, lecteur Drive à la place.
 function vidFail(v) {
   const id = v.dataset.vid;
@@ -497,7 +510,7 @@ function vidFrame(id, cls, style) {
   ensureShared(id);
   // Sans clé de lecture vidéo, le lecteur Drive (le seul que Google sert sans clé).
   if (!CONN.vkey) return `<iframe class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-  return `<video class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${rawUrl(id)}" poster="${thumbUrl(id)}" controls playsinline preload="metadata" onerror="vidFail(this)"></video>`;
+  return `<video class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${rawUrl(id)}" poster="${thumbUrl(id)}" controls playsinline preload="auto" onerror="vidFail(this)"></video>`;
 }
 const driveLink = id => `<div class="vlinks"><button class="drlink" data-act="fullVid" data-id="${esc(id)}" style="background:none;border:0">${ic('full', 18)}Plein écran</button>` + driveLink0(id) + '</div>';
 const driveLink0 = id => `<a class="drlink" href="${driveUrl(id)}" target="_blank" rel="noopener">${ic('open', 18)}Ouvrir dans Drive</a>`;
@@ -1324,6 +1337,7 @@ function classifyForm(fileId, st) {
     return h;
   };
   const order = inboxOrder(); const pos = order.findIndex(x => x.id === fileId); S.revIdx = pos;
+  prepareNext(order.slice(pos + 1, pos + 21).map(x => x.id));
   const old = srcOf(f).path; const oldTxt = old.length && JSON.stringify(old) !== JSON.stringify([INBOX]) ? old.join(' › ') : '';
   openSheet({ cls: 'full', title: `Classer la vidéo<span class="small mu" style="margin-left:10px;font-weight:400">${pos + 1} / ${order.length}</span>`, rawTitle: true, swap: !!(SHEET && SHEET.cf),
     body: `${vidFrame(fileId, 'vid', 'border-radius:0')}<div style="padding:4px 16px 0">${driveLink(fileId)}</div><div class="small mu" style="padding:12px 24px 0">${esc(AUTO.base(srcOf(f).name))}${oldTxt ? ' · ' + esc(oldTxt) : ''}</div><div id="cfBody" style="padding-top:8px">${draw()}</div>`,
