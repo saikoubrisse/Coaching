@@ -39,5 +39,5 @@ Appli web (PWA) de Saïkou, coach de MMA, pour préparer ses cours : banque de t
 
 ## Mise en ligne
 
-- Dépôt `saikoubrisse/coaching`, branche `main`, publié par GitHub Pages : https://saikoubrisse.github.io/coaching/
+- Dépôt `saikoubrisse/coaching`, branche `main`, publié par GitHub Pages : https://saikoubrisse.github.io/Coaching/ (avec un C majuscule : le dépôt s’appelle « Coaching » et l’adresse respecte les majuscules)
 - Après une modif de `Code.gs`, c'est Saïkou qui redéploie (Gérer les déploiements, crayon, Nouvelle version ; jamais Nouveau déploiement).
