@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.17';
+const APP_V = '2026-12-13.18';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1655,22 +1655,23 @@ function classifyForm(fileId, st) {
     catNames(st.y).concat(D.techniques.filter(t => t.domainId === st.d && !t.direct && norm((get('types', t.typeId) || {}).name) === norm(yName)).map(t => t.name))
       .forEach(nm => { const k = norm(nm); if (!have.has(k) && !kn.has(k)) kn.set(k, nm); });
     if (!st.seen && st.t === 'new' && st.newT) { const k = norm(st.newT); const ex = techs.find(t => norm(t.name) === k); if (ex) st.t = ex.id; else if (kn.has(k)) st.t = 'k:' + kn.get(k); }
-    if (st.t && st.t !== 'new' && st.t !== 'direct' && !st.t.startsWith('k:') && !techs.find(t => t.id === st.t)) st.t = '';
+    if (st.t && st.t !== 'new' && st.t !== 'direct' && !st.t.startsWith('k:') && !techs.find(t => t.id === st.t)) { const old = get('techniques', st.t); const same = old && techs.find(t => norm(t.name) === norm(old.name)); st.t = same ? same.id : old && !old.direct && kn.has(norm(old.name)) ? 'k:' + kn.get(norm(old.name)) : ''; }
     if (st.t && st.t.startsWith('k:') && !kn.has(norm(st.t.slice(2)))) st.t = '';
     if (!st.t) st.t = techs.length ? techs[0].id : kn.size ? 'new' : 'direct';
     st.seen = 1; if (st.t !== 'new') st.newT = '';
     const opts = techs.map(t => ({ v: t.id, n: t.name })).concat([...kn.values()].map(nm => ({ v: 'k:' + nm, n: nm }))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
-    let h = `<div class="field" style="padding-top:0"><div class="seg"><button class="${st.kind === 'variant' ? 'on' : ''}" data-act="cfKind" data-v="variant">Technique</button><button class="${st.kind === 'ex' ? 'on' : ''}" data-act="cfKind" data-v="ex">Exercice</button></div></div>
-      <div class="field"><label for="cfD">Domaine</label><select id="cfD" data-cf="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
+    let h = `<div class="field" style="padding-top:0"><div class="seg"><button class="${st.kind === 'variant' ? 'on' : ''}" data-act="cfKind" data-v="variant">Technique</button><button class="${st.kind === 'ex' ? 'on' : ''}" data-act="cfKind" data-v="ex">Exercice</button></div></div>`;
     if (st.kind === 'variant') {
-      h += `<div class="field"><label for="cfY">Type</label><select id="cfY" data-cf="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc((y.intentionId ? (get('intentions', y.intentionId) || {}).name + ' › ' : '') + y.name)}</option>`).join('')}</select></div>
-      ${yo && yo.intentionId ? '' : `<div class="field"><label for="cfI">Intention</label><select id="cfI" data-cf="i">${ints.map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>`}
+      h += `<div class="field"><label for="cfV">Titre (facultatif)</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
+      <div class="field"><label for="cfD">Domaine</label><select id="cfD" data-cf="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="cfY">Type</label><select id="cfY" data-cf="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc((y.intentionId ? (get('intentions', y.intentionId) || {}).name + ' › ' : '') + y.name)}</option>`).join('')}</select></div>
       <div class="field"><label for="cfT">Technique</label><select id="cfT" data-cf="t"><option value="direct" ${st.t === 'direct' ? 'selected' : ''}>Sans nom, directement dans ${esc(yName)}</option>${opts.map(o => `<option value="${esc(o.v)}" ${st.t === o.v ? 'selected' : ''}>${esc(o.n)}</option>`).join('')}<option value="new" ${st.t === 'new' ? 'selected' : ''}>Nouvelle technique…</option></select></div>
       ${st.t === 'new' ? `<div class="field"><label for="cfNT">Nom de la nouvelle technique</label><input id="cfNT" data-cfi="newT" value="${esc(st.newT)}" autocapitalize="sentences"></div>` : ''}
-      <div class="field"><label for="cfV">Titre (facultatif)</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
-      ${posFields(st.d, st.p, st.s, 'data-cf')}`;
+      ${posFields(st.d, st.p, st.s, 'data-cf')}
+      ${yo && yo.intentionId ? '' : `<div class="field"><label for="cfI">Intention</label><select id="cfI" data-cf="i">${ints.map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>`}`;
     } else {
       h += `<div class="field"><label for="cfV">Nom de l’exercice</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
+      <div class="field"><label for="cfD">Domaine</label><select id="cfD" data-cf="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       <div class="field"><label>Techniques reliées</label><div class="chips">${techChips(st.techIds)}</div><button class="btn ghost" data-act="cfTechs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`;
     }
     return h;
@@ -2132,7 +2133,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.week) { const dow = +t.dataset.week; D.settings.week = D.settings.week.filter(w => w.dow !== dow); if (t.value === 'fixe') D.settings.week.push({ dow, fixed: 'Séance fixe', text: '' }); else if (t.value !== 'repos') D.settings.week.push({ dow, catId: t.value }); save(); }
-  if (t.dataset.cf && SHEET && SHEET.cf) { readCf(); const k = t.dataset.cf; if (k === 'd' || k === 'i' || k === 'y') { if (k === 'd') SHEET.cf.st.y = null; SHEET.cf.st.t = ''; } $('#cfBody').innerHTML = SHEET.cf.draw(); }
+  if (t.dataset.cf && SHEET && SHEET.cf) { readCf(); const k = t.dataset.cf; if (k === 'd' || k === 'y') { if (k === 'd') SHEET.cf.st.y = null; SHEET.cf.st.t = ''; } $('#cfBody').innerHTML = SHEET.cf.draw(); }
   if (t.dataset.mv && SHEET && SHEET.mv) { SHEET.mv.st[t.dataset.mv] = t.value; $('#mvBody').innerHTML = SHEET.mv.draw(); }
   if (t.dataset.fm && SHEET && SHEET.fm) { SHEET.fm.st[t.dataset.fm] = t.value; $("#fmBody").innerHTML = SHEET.fm.draw(); }
 });
