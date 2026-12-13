@@ -68,10 +68,10 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .swrap.dragx .row{transition:none}
 .handle{width:40px;height:44px;margin-right:-12px;display:flex;align-items:center;justify-content:center;color:var(--mu);touch-action:none}
 .sorting{z-index:5;box-shadow:var(--shadow);background:var(--s1)!important}
-.thumb{width:64px;height:44px;border-radius:10px;background:var(--s2);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--tx);overflow:hidden;position:relative}
+.thumb{width:48px;height:48px;border-radius:12px;background:var(--s2);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--tx);overflow:hidden;position:relative}
 .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .thumb svg{position:relative;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
-.ico{width:40px;height:40px;border-radius:999px;background:var(--s1);display:flex;align-items:center;justify-content:center;color:var(--mu);flex-shrink:0}
+.ico{width:48px;height:48px;border-radius:12px;background:var(--s1);display:flex;align-items:center;justify-content:center;color:var(--mu);flex-shrink:0}
 .card{background:var(--s1);border-radius:24px;padding:16px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 16px}
@@ -156,6 +156,8 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:4px 16px 12px;font-size:14px;color:var(--mu)}
 .crumbs a{padding:6px 4px;color:var(--ac);font-weight:500}
 .crumbs svg{color:var(--mu)}
+.crumbs .cur,.crumbs>span:not(:empty){padding:6px 4px;color:var(--tx);font-weight:500}
+.crumbs .ib{margin:-8px -8px -8px 0}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;opacity:0;transition:opacity .2s}
 .scrim.show{opacity:1}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;max-width:720px;margin:0 auto;background:var(--s1);border-radius:28px 28px 0 0;max-height:92vh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1);padding-bottom:var(--safe-b)}
@@ -197,7 +199,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.18';
+const APP_V = '2026-12-13.19';
 
 /* ================= Icônes ================= */
 const P = {
@@ -929,6 +931,13 @@ function nav(active) {
   const it = [['semaine', 'week', L('semaine')], ['banque', 'bank', L('banque')], ['historique', 'hist', L('historique')], ['reglages', 'settings', L('reglages')]];
   return `<nav class="nav"><div class="in">${it.map(([r, i, t]) => `<a href="#/${r}" class="${active === r ? 'on' : ''}" data-lp="label:${r}"><span class="pill">${ic(i)}</span>${esc(t)}</a>`).join('')}</div></nav>`;
 }
+// Mise en page commune : même barre du haut partout (titre + recherche), même ligne de chemin.
+const SEARCH_BTN = () => `<button class="ib" data-go="#/recherche" aria-label="Rechercher">${ic('search')}</button>`;
+function mainBar(title, extra = '') { return `<div class="bar"><h2>${esc(title)}</h2>${SEARCH_BTN()}</div>${extra}`; }
+function bankTop() { return `<div class="top">${mainBar(L('banque'), bankTabs('techniques'))}</div>`; }
+function crumbsHtml(items, right = '') {
+  return `<div class="crumbs">${items.map(([lab, href], k) => k === items.length - 1 ? `<span class="cur">${esc(lab)}</span>` : `<a href="${href}">${esc(lab)}</a>${ic('chev', 16)}`).join('')}${right ? `<span style="flex:1"></span>${right}` : ''}</div>`;
+}
 function bar(title, back, right = '') {
   return `<div class="top"><div class="bar">${back ? `<button class="ib" data-act="back" aria-label="Retour">${ic('back')}</button>` : ''}<h2>${esc(title)}</h2>${right}</div></div>`;
 }
@@ -963,7 +972,7 @@ function vWeek() {
   const today = new Date(); const dow = today.getDay(); const mon = monday(today);
   const rows = D.settings.week.slice().sort((a, b) => ((a.dow + 6) % 7) - ((b.dow + 6) % 7));
   const end = new Date(mon); end.setDate(end.getDate() + 6);
-  let h = `<div class="top"><div style="padding:16px 16px 8px"><button class="search" data-go="#/recherche">${ic('search', 22)}<span>Rechercher</span></button></div></div>
+  let h = `<div class="top">${mainBar(L('semaine'))}</div>
   <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px">
     <div><h1 class="h1" style="font-size:24px">Cette semaine</h1><div class="small mu" style="margin-top:2px">${mon.getDate()} – ${end.getDate()} ${MONTHS[end.getMonth()]}</div></div>
     <a class="btn tonal" href="#/libre" style="height:40px;padding:0 16px">${ic('dice', 20)}Séance libre</a>
@@ -1115,10 +1124,11 @@ function intentionDomains(id) {
 function swRow(kind, id, inner, opt = {}) {
   const tag = opt.href ? `a href="${opt.href}"` : `button data-act="${opt.act || ''}" data-id="${id}"`;
   const close = opt.href ? 'a' : 'button';
-  return `<div class="swrap" data-sitem="${id}"><div class="del">Supprimer</div><${tag} class="row" data-lp="${kind}:${id}" data-sw="${kind}:${id}">${inner}${opt.sort ? `<span class="handle" data-drag="1" aria-hidden="true">${ic('drag', 20)}</span>` : ''}</${close}></div>`;
+  const chev = !opt.sort && opt.href && !/class="chev"/.test(inner) ? `<span class="chev">${ic('chev', 20)}</span>` : '';
+  return `<div class="swrap" data-sitem="${id}"><div class="del">Supprimer</div><${tag} class="row" data-lp="${kind}:${id}" data-sw="${kind}:${id}">${inner}${chev}${opt.sort ? `<span class="handle" data-drag="1" aria-hidden="true">${ic('drag', 20)}</span>` : ''}</${close}></div>`;
 }
 function vBank(tab, path) {
-  let h = tab === 'aclasser' ? bar(L('aclasser') + (S.inbox.length ? ` · ${S.inbox.length}` : ''), true) : `<div class="top">${`<div class="bar"><h2>${esc(L('banque'))}</h2><button class="ib" data-go="#/recherche" aria-label="Rechercher">${ic('search')}</button></div>`}${bankTabs(tab)}</div>`;
+  let h = tab === 'aclasser' ? bankTop() + crumbsHtml([[L('techniques'), '#/banque/techniques'], [L('aclasser') + (S.inbox.length ? ` · ${S.inbox.length}` : ''), '']]) : `<div class="top">${mainBar(L('banque'), bankTabs(tab))}</div>`;
   let fab = '';
   if (tab === 'techniques') {
     const [dId, iId, yId] = path;
@@ -1137,23 +1147,24 @@ function vBank(tab, path) {
       const nG = D.techniques.filter(t => gaps(t).length && techVariants(t.id).length).length;
       const nI = S.inbox.length;
       const nR = recentClassified().length;
-      if (nI || nR) h += `<div style="padding:12px 16px 4px" class="chips">${nI ? `<a class="chip on" href="#/banque/aclasser">${esc(L('aclasser'))}<span class="n">${nI}</span></a>` : ''}${nR ? `<a class="chip" href="#/banque/techniques/recents">Classées récemment</a>` : ''}</div>`;
-      h += `<div class="list" data-sort="domains">${D.domains.slice().sort(byOrder).map(d => { const n = D.techniques.filter(t => hasVids(t) && t.domainId === d.id).length;
-        return swRow('domain', d.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(d.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}`, sort: true }); }).join('')}</div>`;
+      h += crumbsHtml([[L('techniques'), '']]);
+      if (nI || nR) h += `<div style="padding:0 16px 4px" class="chips">${nI ? `<a class="chip on" href="#/banque/aclasser">${esc(L('aclasser'))}<span class="n">${nI}</span></a>` : ''}${nR ? `<a class="chip" href="#/banque/techniques/recents">Classées récemment</a>` : ''}</div>`;
+      h += `<div class="sec"><h3>Domaines</h3></div><div class="list" data-sort="domains">${D.domains.slice().sort(byOrder).map(d => { const n = D.techniques.filter(t => hasVids(t) && t.domainId === d.id).length;
+        return swRow('domain', d.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(d.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}` }); }).join('')}</div>`;
       fab = `<button class="fab" data-act="addDomain">${ic('plus')}Domaine</button>`;
     } else if (!iId) {
       const d = domOf(dId); if (!d) return vBank('techniques', []);
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<span>${esc(d.name)}</span></div>`;
       const ty0 = typesFor(d.id, null);
-      h += `<div class="list" data-sort="types">${ty0.map(y => { const n = D.techniques.filter(t => hasVids(t) && t.domainId === d.id && t.typeId === y.id).length;
-        return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${y.id}`, sort: true }); }).join('')}
+      h += `<div class="sec"><h3>Types</h3></div><div class="list" data-sort="types">${ty0.map(y => { const n = D.techniques.filter(t => hasVids(t) && t.domainId === d.id && t.typeId === y.id).length;
+        return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${y.id}` }); }).join('')}
         ${intentionsFor(d.id).filter(i => i.own).map(i => { const n = D.techniques.filter(t => hasVids(t) && t.domainId === d.id && t.intentionId === i.id).length;
         return swRow('intention', i.id, `<span class="ico">${ic('note', 20)}</span><span class="tt"><span class="t1">${esc(i.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}` }); }).join('')}</div>`;
       {
         const vs = D.variants.filter(v => { const t = get('techniques', v.techId); return t && t.domainId === d.id; });
         const ps = positionsFor(d.id);
         h += `<div class="sec"><h3>Positions</h3><span class="small mu">${ps.length || ''}</span></div><div class="list" data-sort="positions">${ps.map(p => { const n = vs.filter(v => v.positionId === p.id).length;
-          return swRow('position', p.id, `<span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(p.name)}</span>${(p.sides || []).length ? `<span class="t2">${esc(p.sides.map(x => x.name).join(' · '))}</span>` : ''}</span><span class="ct">${n}</span>`, { href: `#/banque/position/${p.id}`, sort: true }); }).join('')}
+          return swRow('position', p.id, `<span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(p.name)}</span>${(p.sides || []).length ? `<span class="t2">${esc(p.sides.map(x => x.name).join(' · '))}</span>` : ''}</span><span class="ct">${n}</span>`, { href: `#/banque/position/${p.id}` }); }).join('')}
           <button class="row" data-act="addPosition" data-d="${d.id}"><span class="ico" style="color:var(--ac)">${ic('plus', 20)}</span><span class="tt"><span class="t1" style="color:var(--ac)">Nouvelle position</span></span></button></div>`;
       }
       fab = `<button class="fab" data-act="addType" data-d="${d.id}">${ic('plus')}Type</button>`;
@@ -1166,20 +1177,20 @@ function vBank(tab, path) {
       if (dts.some(hasVids) || !fn.length) {
         ins.forEach(i => { const t = dts.find(x => x.intentionId === i.id); const vs = t ? techVariants(t.id) : [];
           h += `<div class="sec"><h3>${esc(i.name)}</h3><button class="lk" data-act="famAdd" data-direct="1" data-d="${d.id}" data-y="${y.id}" data-i="${i.id}">Ajouter</button></div>`;
-          h += vs.length ? `<div class="list" data-sort="variants" data-tech="${t.id}">${vs.map(v => swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(vLabel(v))}</span>${v.name && posText(v) ? `<span class="t2">${esc(posText(v))}</span>` : ''}</span>`, { act: 'openVariant', sort: true })).join('')}</div>` : `<div class="pad mu small" style="padding:4px 20px 8px">Aucune vidéo</div>`; });
-        if (fn.length) h += `<div class="sec"><h3>Techniques</h3></div>`;
+          h += vs.length ? `<div class="list" data-sort="variants" data-tech="${t.id}">${vs.map(v => swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(vLabel(v))}</span>${v.name && posText(v) ? `<span class="t2">${esc(posText(v))}</span>` : ''}</span>`, { act: 'openVariant' })).join('')}</div>` : `<div class="pad mu small" style="padding:4px 20px 8px">Aucune vidéo</div>`; });
       }
+      if (fn.length) h += `<div class="sec"><h3>Techniques</h3></div>`;
       h += fn.length ? `<div class="list">${fn.map(nm => { const parts = ins.map(i => { const t = famTech(d.id, y.id, i.id, nm); const n = t ? techVariants(t.id).length : 0; return n ? i.name + ' ' + n : ''; }).filter(Boolean);
         const f = famTechs(d.id, y.id, nm).map(t => firstFile(t.id)).find(Boolean);
         return parts.length ? `<a class="row" href="${famHref(d.id, y.id, nm)}">${f ? thumbHtml(f) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(nm)}</span><span class="t2">${esc(parts.join(' · '))}</span></span><span class="chev">${ic('chev', 20)}</span></a>`
-          : `<a class="row" href="${famHref(d.id, y.id, nm)}"><span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(nm)}</span><span class="t2">Vide</span></span></a>`; }).join('')}</div>` : '';
+          : `<a class="row" href="${famHref(d.id, y.id, nm)}"><span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(nm)}</span><span class="t2">Vide</span></span><span class="chev">${ic('chev', 20)}</span></a>`; }).join('')}</div>` : '';
       fab = `<button class="fab" data-act="addFam" data-d="${d.id}" data-y="${y.id}">${ic('plus')}Technique</button>`;
     } else if (!yId) {
       const d = domOf(dId), i = get('intentions', iId); if (!d || !i) return vBank('techniques', []);
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<span>${esc(i.name)}</span></div>`;
       const ty = typesFor(d.id, i.id);
       h += ty.length ? `<div class="list" data-sort="types">${ty.map(y => { const n = D.techniques.filter(t => hasVids(t) && t.typeId === y.id && t.intentionId === i.id).length;
-        return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}/${y.id}`, sort: true }); }).join('')}</div>` : `<div class="empty">Aucun type</div>`;
+        return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}/${y.id}` }); }).join('')}</div>` : `<div class="empty">Aucun type</div>`;
       fab = `<button class="fab" data-act="addType" data-d="${d.id}" data-i="${i.id}">${ic('plus')}Type</button>`;
     } else {
       const swap = !!get('types', iId) && !get('intentions', iId);
@@ -1189,7 +1200,7 @@ function vBank(tab, path) {
       const ts = D.techniques.filter(t => t.typeId === y.id && t.intentionId === i.id && t.domainId === d.id).sort(byOrder);
       const emptyNames = i.own ? [] : famNames(d.id, y.id).filter(nm => !ts.some(t => norm(t.name) === norm(nm)));
       h += ts.length || emptyNames.length ? `<div class="list" data-sort="techniques">${ts.map(t => { const nv = techVariants(t.id).length; const f = firstFile(t.id);
-        return swRow('tech', t.id, nv ? `${f ? thumbHtml(f) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${nv + ' vidéo' + (nv > 1 ? 's' : '')}</span></span>` : `<span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(t.name)}</span><span class="t2">Vide</span></span>`, { href: '#/tech/' + t.id, sort: true }); }).join('')}${emptyNames.map(nm => `<button class="row" data-act="famOpen" data-d="${d.id}" data-y="${y.id}" data-i="${i.id}" data-n="${esc(nm)}"><span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(nm)}</span><span class="t2">Vide</span></span></button>`).join('')}</div>` : `<div class="empty">Aucune technique</div>`;
+        return swRow('tech', t.id, nv ? `${f ? thumbHtml(f) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${nv + ' vidéo' + (nv > 1 ? 's' : '')}</span></span>` : `<span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(t.name)}</span><span class="t2">Vide</span></span>`, { href: '#/tech/' + t.id }); }).join('')}${emptyNames.map(nm => `<button class="row" data-act="famOpen" data-d="${d.id}" data-y="${y.id}" data-i="${i.id}" data-n="${esc(nm)}"><span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(nm)}</span><span class="t2">Vide</span></span></button>`).join('')}</div>` : `<div class="empty">Aucune technique</div>`;
       fab = `<button class="fab" data-act="addTech" data-d="${d.id}" data-i="${i.id}" data-y="${y.id}">${ic('plus')}Technique</button>`;
     }
   } else if (tab === 'exercices') {
@@ -1230,7 +1241,8 @@ function groupedList(items, kind, rowFn) {
 function vPosition(pid) {
   const p = posOf(pid); if (!p) return bar('Position', true) + '<div class="empty">Position introuvable</div>';
   const vs = D.variants.filter(v => v.positionId === p.id && get('techniques', v.techId));
-  let h = bar(p.name, true);
+  const pd = domOf(p.domainId);
+  let h = bankTop() + crumbsHtml([[L('techniques'), '#/banque/techniques']].concat(pd ? [[pd.name, '#/banque/techniques/' + pd.id]] : []).concat([[p.name, '']]));
   const sides = (p.sides || []).map(x => [x.id, x.name]).concat([['', (p.sides || []).length ? 'Sans côté' : 'Vidéos']]);
   sides.forEach(([sd, lab]) => {
     const L0 = vs.filter(v => (v.side || '') === sd); if (!L0.length) return;
@@ -1270,14 +1282,13 @@ function vFamily(dId, yId, name) {
   const d = domOf(dId), y = get('types', yId); if (!d || !y) return bar('Technique', true) + '<div class="empty">Introuvable</div>';
   const ts = D.techniques.filter(t => t.domainId === dId && t.typeId === yId && !t.direct && norm(t.name) === norm(name));
   const nm = ts[0] ? ts[0].name : name; const enc = esc(nm);
-  let h = heroHtml(null, null, null).replace('</div></div>', `<button class="ib" data-act="famMenu" data-d="${dId}" data-y="${yId}" data-n="${enc}" aria-label="Plus d’options">${ic('more')}</button></div></div>`);
-  h += `<div style="padding:16px 20px 4px;display:flex;flex-direction:column;gap:6px"><a class="small" href="#/banque/techniques/${d.id}/${y.id}" style="color:var(--ac);font-weight:500">${esc(d.name + ' › ' + y.name)}</a><h1 class="h1" style="font-size:26px;font-weight:500">${enc}</h1></div>`;
+  let h = bankTop() + crumbsHtml([[L('techniques'), '#/banque/techniques'], [d.name, '#/banque/techniques/' + d.id], [y.name, `#/banque/techniques/${d.id}/${y.id}`], [nm, '']], `<button class="ib" data-act="famMenu" data-d="${dId}" data-y="${yId}" data-n="${enc}" aria-label="Plus d’options">${ic('more')}</button>`);
   if (d.id === 'd-str' || d.id === 'd-sho' || ts.some(t => t.armes)) { const ar = (ts[0] || {}).armes || '';
     h += `<div class="sec"><h3>Armes</h3></div><div class="chips scroll">${ARMES.map(([k, n]) => `<button class="chip ${ar === k ? 'on' : ''}" data-act="famArmes" data-d="${dId}" data-y="${yId}" data-n="${enc}" data-v="${k}">${n}</button>`).join('')}</div>`; }
   actionIntents(dId).forEach(i => {
     const t = ts.find(x => x.intentionId === i.id); const vs = t ? techVariants(t.id) : [];
     h += `<div class="sec"><h3>${esc(i.name)}</h3><button class="lk" data-act="famAdd" data-d="${dId}" data-y="${yId}" data-i="${i.id}" data-n="${enc}">Ajouter</button></div>`;
-    h += vs.length ? `<div class="list"${t ? ` data-sort="variants" data-tech="${t.id}"` : ''}>${vs.map(v => swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(vLabel(v))}</span>${v.name && posText(v) ? `<span class="t2">${esc(posText(v))}</span>` : ''}</span>`, { act: 'openVariant', sort: v.techId === t.id })).join('')}</div>`
+    h += vs.length ? `<div class="list"${t ? ` data-sort="variants" data-tech="${t.id}"` : ''}>${vs.map(v => swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(vLabel(v))}</span>${v.name && posText(v) ? `<span class="t2">${esc(posText(v))}</span>` : ''}</span>`, { act: 'openVariant' })).join('')}</div>`
       : `<div class="pad mu small" style="padding:4px 20px 8px">Aucune vidéo</div>`;
   });
   const main = ts[0];
@@ -1357,7 +1368,7 @@ function vTech(id) {
   }
   h += `<div class="sec"><h3>Vidéos</h3><button class="lk" data-act="addVariant" data-id="${t.id}">Ajouter</button></div>`;
   h += vars.length ? `<div class="list" data-sort="variants">${vars.map(v => { const home = v.techId !== t.id ? get('techniques', v.techId) : null; const sub = [posText(v), home ? 'Rangée dans ' + techPath(home) + ' › ' + home.name : '', v.notes].filter(Boolean).join(' · ');
-    return swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(vLabel(v))}</span>${sub && sub !== vLabel(v) ? `<span class="t2">${esc(sub)}</span>` : ''}</span>`, { act: 'openVariant', sort: !home }); }).join('')}</div>` : `<div class="pad small mu">Aucune vidéo</div>`;
+    return swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(vLabel(v))}</span>${sub && sub !== vLabel(v) ? `<span class="t2">${esc(sub)}</span>` : ''}</span>`, { act: 'openVariant' }); }).join('')}</div>` : `<div class="pad small mu">Aucune vidéo</div>`;
   const links = techLinks(t.id);
   h += `<div class="sec"><h3>Techniques liées</h3><button class="lk" data-act="addLink" data-id="${t.id}">Ajouter</button></div>`;
   h += links.length ? `<div class="list">${links.map(x => swRow('link', x.l.id, `<span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(x.label)}</span><span class="t1">${esc(x.t.name)}</span></span><span class="chev">${ic('chev', 20)}</span>`, { href: '#/tech/' + x.t.id })).join('')}</div>` : `<div class="pad small mu">Aucune technique liée</div>`;
@@ -1372,7 +1383,7 @@ function vTech(id) {
 
 /* ---------- Historique ---------- */
 function vHist(tab) {
-  let h = `<div class="top"><div class="bar"><h2>${esc(L('historique'))}</h2></div><div class="tabs">${[['semaines', 'Semaines'], ['libres', 'Séances libres'], ['annee', 'Cette année']].map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/historique/${k}">${t}</a>`).join('')}</div></div>`;
+  let h = `<div class="top">${mainBar(L('historique'))}<div class="tabs">${[['semaines', 'Semaines'], ['libres', 'Séances libres'], ['annee', 'Cette année']].map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/historique/${k}">${t}</a>`).join('')}</div></div>`;
   if (tab === 'semaines') {
     const byWeek = {}; Object.entries(D.plans).forEach(([k, p]) => { const [cid, wk] = k.split('|'); if (!p.techId) return; (byWeek[wk] = byWeek[wk] || []).push({ cid, p }); });
     const wks = Object.keys(byWeek).sort().reverse();
@@ -1429,7 +1440,7 @@ function searchResults(n) {
 
 /* ---------- Réglages ---------- */
 function vSettings() {
-  let h = bar(L('reglages'), false);
+  let h = `<div class="top">${mainBar(L('reglages'))}</div>`;
   h += `<div class="sec"><h3>Appli</h3></div><div class="field"><label for="appName">Nom de l’appli</label><input id="appName" data-set="appName" value="${esc(D.settings.appName)}"></div>`;
   h += `<div class="sec"><h3>Classement</h3></div><div class="list"><a class="row" href="#/reglages/classement"><span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">Domaines, types, techniques</span><span class="t2">Intentions, positions et côtés</span></span><span class="chev">${ic('chev', 20)}</span></a></div>`;
   h += `<div class="sec"><h3>Planning de la semaine</h3></div><div class="list">`;
