@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.16';
+const APP_V = '2026-12-13.17';
 
 /* ================= Icônes ================= */
 const P = {
@@ -501,6 +501,7 @@ function migrate(d) {
     d.types.filter(y => !y.intentionId).forEach(y => { if (!d.catalog[y.id]) d.catalog[y.id] = AUTO.known(y.name); });
     d.posV = 4;
   }
+  if (d.posV < 5) { (d.variants || []).forEach(v => { if (v.name && junkName(v.name)) v.name = ''; }); d.posV = 5; }
   return d;
 }
 let D = migrate(LS.get('data', null) || defaultData());
@@ -515,8 +516,7 @@ const catOf = id => get('cats', id);
 // Une technique ne compte que si elle contient au moins une vidéo : un dossier vide n'est pas une technique.
 const hasVids = t => techVariants(t.id).length > 0;
 // Nom automatique d'une vidéo, d'après l'endroit où elle est rangée : « D'arce choke – Attaque – Demi-garde · Au-dessus 2 ».
-const JUNK_NAME = /^(img|vid|mov|pxl|dsc|trim|rpreplay|screen ?recording|enregistrement|capture|copie|video|vidéo|untitled|sans titre|whatsapp)(?![a-zà-ü])|^[\d\s._:-]+$|^[a-z0-9_-]{16,}$/i;
-function junkName(n) { n = String(n || '').trim(); return !n || JUNK_NAME.test(n) || /https?:|www\./i.test(n); }
+function junkName(n) { n = String(n || '').trim(); return !n || /^(img|vid|mov|pxl|dsc|trim|rpreplay|screen ?recording|enregistrement|capture|copie|video|vidéo|untitled|sans titre|whatsapp)(?![a-zà-ü])|^[\d\s._:-]+$|^[a-z0-9_-]{16,}$/i.test(n) || /https?:|www\./i.test(n); }
 function autoBase(v) {
   const t = get('techniques', v.techId); if (!t) return 'Vidéo';
   const i = get('intentions', t.intentionId), y = get('types', t.typeId);
