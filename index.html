@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.15';
+const APP_V = '2026-12-13.16';
 
 /* ================= Icônes ================= */
 const P = {
@@ -514,7 +514,20 @@ const catOf = id => get('cats', id);
 // Nom affiché d'une vidéo de technique : son titre s'il en a un, sinon sa position, sinon « Vidéo ».
 // Une technique ne compte que si elle contient au moins une vidéo : un dossier vide n'est pas une technique.
 const hasVids = t => techVariants(t.id).length > 0;
-const vLabel = v => (v && (v.name || posText(v))) || 'Vidéo';
+// Nom automatique d'une vidéo, d'après l'endroit où elle est rangée : « D'arce choke – Attaque – Demi-garde · Au-dessus 2 ».
+const JUNK_NAME = /^(img|vid|mov|pxl|dsc|trim|rpreplay|screen ?recording|enregistrement|capture|copie|video|vidéo|untitled|sans titre|whatsapp)(?![a-zà-ü])|^[\d\s._:-]+$|^[a-z0-9_-]{16,}$/i;
+function junkName(n) { n = String(n || '').trim(); return !n || JUNK_NAME.test(n) || /https?:|www\./i.test(n); }
+function autoBase(v) {
+  const t = get('techniques', v.techId); if (!t) return 'Vidéo';
+  const i = get('intentions', t.intentionId), y = get('types', t.typeId);
+  return [t.direct ? (y && y.name) : t.name, i && !i.own ? i.name : '', posText(v)].filter(Boolean).join(' – ') || 'Vidéo';
+}
+function autoName(v) {
+  const b = autoBase(v);
+  const same = D.variants.filter(x => x.techId === v.techId && !x.name && autoBase(x) === b).sort((a, c) => (a.order || 0) - (c.order || 0) || (a.at || 0) - (c.at || 0));
+  return same.length > 1 ? b + ' ' + (same.indexOf(v) + 1) : b;
+}
+const vLabel = v => (v && (v.name || autoName(v))) || 'Vidéo';
 const techVariants = tid => D.variants.filter(v => v.techId === tid || (v.alsoTechIds || []).includes(tid)).sort(byOrder);
 const ownVariants = tid => D.variants.filter(v => v.techId === tid).sort(byOrder);
 const typesFor = (dId, iId) => { const it = get('intentions', iId); return D.types.filter(y => y.domainId === dId && (it && it.own ? y.intentionId === it.id : !y.intentionId)).sort(byOrder); };
@@ -705,7 +718,7 @@ async function api(action, payload, timeout = 30000) {
 function wantedPath(fileId) {
   const v = D.variants.find(x => x.fileId === fileId);
   if (v) { const t = get('techniques', v.techId); if (!t) return null; const d = domOf(t.domainId), i = get('intentions', t.intentionId), y = get('types', t.typeId);
-    return { path: (t.direct ? [d && d.name, y && y.name, i && i.name] : i && i.own ? [d && d.name, i && i.name, y && y.name, t.name] : [d && d.name, y && y.name, t.name, i && i.name]).map(x => x || 'Sans nom'), name: (t.direct ? (v.name || posText(v) || t.name) : t.name + (v.name ? ' – ' + v.name : (posText(v) ? ' – ' + posText(v) : ''))) }; }
+    return { path: (t.direct ? [d && d.name, y && y.name, i && i.name] : i && i.own ? [d && d.name, i && i.name, y && y.name, t.name] : [d && d.name, y && y.name, t.name, i && i.name]).map(x => x || 'Sans nom'), name: v.name ? (t.direct ? (y && y.name ? y.name + ' – ' : '') : t.name + ' – ') + v.name : autoName(v) }; }
   const e = D.exercises.find(x => x.fileId === fileId);
   if (e) { const d = domOf(e.domainId); return { path: [d ? d.name : 'Exercices', 'Exercices'], name: e.name }; }
   if (D.parked[fileId]) return { path: [INBOX], name: null };
@@ -1628,7 +1641,7 @@ function classifyForm(fileId, st) {
     const g = AUTO.guess(srcOf(f)); const r = resolveGuess(g);
     const d0 = D.domains.slice().sort(byOrder)[0];
     st = { kind: g.kind === 'ex' ? 'ex' : 'variant', d: r.d || d0.id, i: r.i || D.intentions.slice().sort(byOrder)[0].id, y: r.y, t: r.t, newT: r.newT, p: r.p, s: r.s,
-      vName: g.variant || (g.kind === 'ex' ? AUTO.base(f.name) : ''), techIds: [] };
+      vName: (g.variant && !junkName(g.variant) && g.variant !== 'Vidéo' ? g.variant : '') || (g.kind === 'ex' && !junkName(AUTO.base(f.name)) ? AUTO.base(f.name) : '') || (!g.tech && !junkName(AUTO.base(f.name)) ? AUTO.base(f.name) : ''), techIds: [] };
     if (g.kind === 'ex' && g.related) { const t = D.techniques.find(x => norm(x.name) === norm(g.related)); if (t) st.techIds = [t.id]; }
   }
   const draw = () => {
@@ -1943,7 +1956,7 @@ function cfConfirm(cf, name) {
     const tn = st.t === 'direct' ? '' : st.t === 'new' ? (st.newT || '').trim() : st.t && st.t.startsWith('k:') ? st.t.slice(2) : (get('techniques', st.t) || {}).name;
     const isNew = st.t === 'new' || (st.t || '').startsWith('k:') ? !D.techniques.some(x => x.domainId === st.d && x.intentionId === st.i && x.typeId === st.y && norm(x.name) === norm(tn)) : false;
     const pos = st.p ? get('positions', st.p) : null;
-    lines = [(i && i.own ? [d && d.name, i && i.name, y && y.name] : [d && d.name, y && y.name, i && i.name]).filter(Boolean).join(' › '), tn ? tn + (isNew ? ' (nouvelle technique)' : '') : (name || 'Vidéo sans titre'), tn && name ? 'Titre : ' + name : '', pos ? 'Position : ' + pos.name + (st.s ? ' · ' + sideName(pos, st.s) : '') : ''];
+    lines = [(i && i.own ? [d && d.name, i && i.name, y && y.name] : [d && d.name, y && y.name, i && i.name]).filter(Boolean).join(' › '), tn ? tn + (isNew ? ' (nouvelle technique)' : '') : '', 'Nom : ' + (name ? (tn || (y && y.name) || '') + ' – ' + name : [tn || (y && y.name), i && !i.own ? i.name : '', pos ? [pos.name, st.s ? sideName(pos, st.s) : ''].filter(Boolean).join(' · ') : ''].filter(Boolean).join(' – ') + ' (automatique)'), pos ? 'Position : ' + pos.name + (st.s ? ' · ' + sideName(pos, st.s) : '') : ''];
   } else { const d = domOf(st.d); lines = [(d ? d.name : '') + ' › Exercices', name]; }
   cf.foot0 = sf.innerHTML;
   sf.innerHTML = `<div style="flex-basis:100%;padding:0 4px 8px;line-height:1.5"><div class="small mu" style="margin-bottom:2px">Classer cette vidéo ici ?</div>${lines.filter(Boolean).map((l, k) => `<div style="${k === 1 ? 'font-weight:500;font-size:17px' : 'color:var(--mu)'}">${esc(l)}</div>`).join('')}</div><button class="btn ghost" data-act="cfBack" style="margin-right:auto">Modifier</button><button class="btn" data-act="cfSure">Confirmer</button>`;
