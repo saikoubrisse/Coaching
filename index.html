@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.7';
+const APP_V = '2026-12-13.8';
 
 /* ================= Icônes ================= */
 const P = {
@@ -515,7 +515,10 @@ const positionsFor = dId => D.positions.filter(p => p.domainId === dId).sort(byO
 const posText = v => { const p = posOf(v.positionId); return [p && p.name, sideName(p, v.side)].filter(Boolean).join(' · '); };
 const isGrap = dId => { const d = domOf(dId); return !!d && norm(d.name).indexOf('grappling') === 0; };
 const techExercises = tid => D.exercises.filter(e => (e.techIds || []).includes(tid));
-const techPath = t => { if (!t) return ''; const d = domOf(t.domainId), i = get('intentions', t.intentionId), y = get('types', t.typeId); return [d && d.name, i && i.name, y && y.name].filter(Boolean).join(' › '); };
+const techPath = t => { if (!t) return ''; const d = domOf(t.domainId), i = get('intentions', t.intentionId), y = get('types', t.typeId); return (i && i.own ? [d && d.name, i && i.name, y && y.name] : [d && d.name, y && y.name, i && i.name]).filter(Boolean).join(' › '); };
+// Types d'un domaine dans l'ordre de classement : d'abord les types (Soumissions, Shoot…), puis ceux des Principes.
+const typesOfDomain = dId => typesFor(dId, null).concat(intentionsFor(dId).filter(i => i.own).flatMap(i => typesFor(dId, i.id)));
+const actionIntents = dId => intentionsFor(dId).filter(i => !i.own);
 const firstFile = tid => { const v = techVariants(tid).find(x => x.fileId); return v ? v.fileId : null; };
 const thumbUrl = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w640`;
 const previewUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`;
@@ -692,7 +695,7 @@ async function api(action, payload, timeout = 30000) {
 function wantedPath(fileId) {
   const v = D.variants.find(x => x.fileId === fileId);
   if (v) { const t = get('techniques', v.techId); if (!t) return null; const d = domOf(t.domainId), i = get('intentions', t.intentionId), y = get('types', t.typeId);
-    return { path: [d && d.name, i && i.name, y && y.name, t.name].map(x => x || 'Sans nom'), name: t.name + ' – ' + v.name }; }
+    return { path: (i && i.own ? [d && d.name, i && i.name, y && y.name, t.name] : [d && d.name, y && y.name, i && i.name, t.name]).map(x => x || 'Sans nom'), name: t.name + ' – ' + v.name }; }
   const e = D.exercises.find(x => x.fileId === fileId);
   if (e) { const d = domOf(e.domainId); return { path: [d ? d.name : 'Exercices', 'Exercices'], name: e.name }; }
   if (D.parked[fileId]) return { path: [INBOX], name: null };
@@ -743,7 +746,9 @@ function applyDriveFiles(files) {
     if (!(v || e) || !synced) return;
     if (JSON.stringify(synced.path) === JSON.stringify(f.path)) return;
     if (v && f.path.length >= 4) {
-      const [dn, inn, tn, techn] = f.path;
+      let [dn, inn, tn, techn] = f.path;
+      // Ordre Domaine / Type / Intention ; l'ancien ordre (intention en 2e) et les Principes restent lus.
+      if (!D.intentions.some(x => norm(x.name) === norm(inn)) && D.intentions.some(x => norm(x.name) === norm(tn))) [inn, tn] = [tn, inn];
       let d = D.domains.find(x => norm(x.name) === norm(dn)); if (!d) return;
       let i = D.intentions.find(x => norm(x.name) === norm(inn)); if (!i) { i = { id: uid(), name: inn, order: D.intentions.length }; D.intentions.push(i); }
       let y = D.types.find(x => x.domainId === d.id && norm(x.name) === norm(tn)); if (!y) { y = { id: uid(), domainId: d.id, name: tn, order: 99 }; D.types.push(y); }
@@ -1113,8 +1118,11 @@ function vBank(tab, path) {
     } else if (!iId) {
       const d = domOf(dId); if (!d) return vBank('techniques', []);
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<span>${esc(d.name)}</span></div>`;
-      h += `<div class="list" data-sort="intentions">${intentionsFor(d.id).map(i => { const n = D.techniques.filter(t => t.domainId === d.id && t.intentionId === i.id).length;
-        return swRow('intention', i.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(i.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}`, sort: true }); }).join('')}</div>`;
+      const ty0 = typesFor(d.id, null);
+      h += `<div class="list" data-sort="types">${ty0.map(y => { const n = D.techniques.filter(t => t.domainId === d.id && t.typeId === y.id).length;
+        return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${y.id}`, sort: true }); }).join('')}
+        ${intentionsFor(d.id).filter(i => i.own).map(i => { const n = D.techniques.filter(t => t.domainId === d.id && t.intentionId === i.id).length;
+        return swRow('intention', i.id, `<span class="ico">${ic('note', 20)}</span><span class="tt"><span class="t1">${esc(i.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}` }); }).join('')}</div>`;
       {
         const vs = D.variants.filter(v => { const t = get('techniques', v.techId); return t && t.domainId === d.id; });
         const ps = positionsFor(d.id);
@@ -1122,6 +1130,13 @@ function vBank(tab, path) {
           return swRow('position', p.id, `<span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(p.name)}</span>${(p.sides || []).length ? `<span class="t2">${esc(p.sides.map(x => x.name).join(' · '))}</span>` : ''}</span><span class="ct">${n}</span>`, { href: `#/banque/position/${p.id}`, sort: true }); }).join('')}
           <button class="row" data-act="addPosition" data-d="${d.id}"><span class="ico" style="color:var(--ac)">${ic('plus', 20)}</span><span class="tt"><span class="t1" style="color:var(--ac)">Nouvelle position</span></span></button></div>`;
       }
+      fab = `<button class="fab" data-act="addType" data-d="${d.id}" aria-label="Ajouter un type">${ic('plus')}</button>`;
+    } else if (!yId && get('types', iId) && !get('types', iId).intentionId) {
+      const d = domOf(dId), y = get('types', iId); if (!d) return vBank('techniques', []);
+      h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<span>${esc(y.name)}</span></div>`;
+      const ins = actionIntents(d.id);
+      h += ins.length ? `<div class="list" data-sort="intentions">${ins.map(i => { const n = D.techniques.filter(t => t.domainId === d.id && t.typeId === y.id && t.intentionId === i.id).length;
+        return swRow('intention', i.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(i.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${y.id}/${i.id}`, sort: true }); }).join('')}</div>` : `<div class="empty">Aucune intention</div>`;
       fab = `<button class="fab" data-act="addIntention" aria-label="Ajouter une intention">${ic('plus')}</button>`;
     } else if (!yId) {
       const d = domOf(dId), i = get('intentions', iId); if (!d || !i) return vBank('techniques', []);
@@ -1131,8 +1146,10 @@ function vBank(tab, path) {
         return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}/${y.id}`, sort: true }); }).join('')}</div>` : `<div class="empty">Aucun type</div>`;
       fab = `<button class="fab" data-act="addType" data-d="${d.id}" data-i="${i.id}" aria-label="Ajouter un type">${ic('plus')}</button>`;
     } else {
-      const d = domOf(dId), i = get('intentions', iId), y = get('types', yId); if (!d || !i || !y) return vBank('techniques', []);
-      h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}/${i.id}">${esc(i.name)}</a>${ic('chev', 16)}<span>${esc(y.name)}</span></div>`;
+      const swap = !!get('types', iId) && !get('intentions', iId);
+      const d = domOf(dId), i = get('intentions', swap ? yId : iId), y = get('types', swap ? iId : yId); if (!d || !i || !y) return vBank('techniques', []);
+      const mid = swap ? [y, `#/banque/techniques/${d.id}/${y.id}`] : [i, `#/banque/techniques/${d.id}/${i.id}`], last = swap ? i : y;
+      h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<a href="${mid[1]}">${esc(mid[0].name)}</a>${ic('chev', 16)}<span>${esc(last.name)}</span></div>`;
       const ts = D.techniques.filter(t => t.typeId === y.id && t.intentionId === i.id && t.domainId === d.id).sort(byOrder);
       h += ts.length ? `<div class="list" data-sort="techniques">${ts.map(t => { const nv = techVariants(t.id).length; const f = firstFile(t.id);
         return swRow('tech', t.id, `${f ? thumbHtml(f) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${nv} variante${nv > 1 ? 's' : ''}</span></span>`, { href: '#/tech/' + t.id, sort: true }); }).join('')}</div>` : `<div class="empty">Aucune technique</div>`;
@@ -1489,8 +1506,9 @@ function classifyForm(fileId, st) {
     if (g.kind === 'ex' && g.related) { const t = D.techniques.find(x => norm(x.name) === norm(g.related)); if (t) st.techIds = [t.id]; }
   }
   const draw = () => {
-    const ints = intentionsFor(st.d); if (!ints.some(i => i.id === st.i) && ints[0]) st.i = ints[0].id;
-    const types = typesFor(st.d, st.i); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
+    const types = typesOfDomain(st.d); if (!types.find(y => y.id === st.y)) { const own = get('intentions', st.i); const same = types.filter(y => own && own.own ? y.intentionId === own.id : !y.intentionId); st.y = (same[0] || types[0] || {}).id || null; }
+    const yo = get('types', st.y); const ints = actionIntents(st.d);
+    if (yo && yo.intentionId) st.i = yo.intentionId; else if (!ints.some(i => i.id === st.i) && ints[0]) st.i = ints[0].id;
     const techs = D.techniques.filter(t => t.domainId === st.d && t.intentionId === st.i && t.typeId === st.y).sort(byName);
     // Noms déjà connus pour ce type : le catalogue (Anaconda choke, D'arce choke…) et ceux rangés ailleurs sous le même type.
     const yName = (get('types', st.y) || {}).name || '';
@@ -1506,8 +1524,8 @@ function classifyForm(fileId, st) {
     let h = `<div class="field" style="padding-top:0"><div class="seg"><button class="${st.kind === 'variant' ? 'on' : ''}" data-act="cfKind" data-v="variant">Technique</button><button class="${st.kind === 'ex' ? 'on' : ''}" data-act="cfKind" data-v="ex">Exercice</button></div></div>
       <div class="field"><label for="cfD">Domaine</label><select id="cfD" data-cf="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
     if (st.kind === 'variant') {
-      h += `<div class="field"><label for="cfI">Intention</label><select id="cfI" data-cf="i">${intentionsFor(st.d).map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>
-      <div class="field"><label for="cfY">Type</label><select id="cfY" data-cf="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></div>
+      h += `<div class="field"><label for="cfY">Type</label><select id="cfY" data-cf="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc((y.intentionId ? (get('intentions', y.intentionId) || {}).name + ' › ' : '') + y.name)}</option>`).join('')}</select></div>
+      ${yo && yo.intentionId ? '' : `<div class="field"><label for="cfI">Intention</label><select id="cfI" data-cf="i">${ints.map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>`}
       <div class="field"><label for="cfT">Technique</label><select id="cfT" data-cf="t">${opts.map(o => `<option value="${esc(o.v)}" ${st.t === o.v ? 'selected' : ''}>${esc(o.n)}</option>`).join('')}<option value="new" ${st.t === 'new' ? 'selected' : ''}>Nouvelle technique…</option></select></div>
       ${st.t === 'new' ? `<div class="field"><label for="cfNT">Nom de la nouvelle technique</label><input id="cfNT" data-cfi="newT" value="${esc(st.newT)}" autocapitalize="sentences"></div>` : ''}
       <div class="field"><label for="cfV">Nom de la variante</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
@@ -1777,7 +1795,7 @@ function cfConfirm(cf, name) {
     const tn = st.t === 'new' ? (st.newT || '').trim() : st.t && st.t.startsWith('k:') ? st.t.slice(2) : (get('techniques', st.t) || {}).name;
     const isNew = st.t === 'new' || (st.t || '').startsWith('k:') ? !D.techniques.some(x => x.domainId === st.d && x.intentionId === st.i && x.typeId === st.y && norm(x.name) === norm(tn)) : false;
     const pos = st.p ? get('positions', st.p) : null;
-    lines = [[d && d.name, i && i.name, y && y.name].filter(Boolean).join(' › '), (tn || '') + (isNew ? ' (nouvelle technique)' : ''), 'Variante : ' + name, pos ? 'Position : ' + pos.name + (st.s ? ' · ' + sideName(pos, st.s) : '') : ''];
+    lines = [(i && i.own ? [d && d.name, i && i.name, y && y.name] : [d && d.name, y && y.name, i && i.name]).filter(Boolean).join(' › '), (tn || '') + (isNew ? ' (nouvelle technique)' : ''), 'Variante : ' + name, pos ? 'Position : ' + pos.name + (st.s ? ' · ' + sideName(pos, st.s) : '') : ''];
   } else { const d = domOf(st.d); lines = [(d ? d.name : '') + ' › Exercices', name]; }
   cf.foot0 = sf.innerHTML;
   sf.innerHTML = `<div style="flex-basis:100%;padding:0 4px 8px;line-height:1.5"><div class="small mu" style="margin-bottom:2px">Classer cette vidéo ici ?</div>${lines.filter(Boolean).map((l, k) => `<div style="${k === 1 ? 'font-weight:500;font-size:17px' : 'color:var(--mu)'}">${esc(l)}</div>`).join('')}</div><button class="btn ghost" data-act="cfBack" style="margin-right:auto">Modifier</button><button class="btn" data-act="cfSure">Confirmer</button>`;
@@ -1862,8 +1880,8 @@ function moveTech(id) {
   const t = get('techniques', id); const st = { d: t.domainId, i: t.intentionId, y: t.typeId };
   const draw = () => { const ints = intentionsFor(st.d); if (!ints.some(i => i.id === st.i) && ints[0]) st.i = ints[0].id; const types = typesFor(st.d, st.i); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
     return `<div class="field"><label>Domaine</label><select data-mv="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
-    <div class="field"><label>Intention</label><select data-mv="i">${intentionsFor(st.d).map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>
-    <div class="field"><label>Type</label><select data-mv="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></div>`; };
+    <div class="field"><label>Type</label><select data-mv="y">${types.map(y => `<option value="${y.id}" ${st.y === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Intention</label><select data-mv="i">${intentionsFor(st.d).map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>`; };
   openSheet({ title: 'Déplacer ' + t.name, body: `<div id="mvBody">${draw()}</div>`, foot: `<button class="btn" data-act="mvOk">Déplacer</button>`, mv: { st, draw, t } });
 }
 ACT.mvOk = () => { const { st, t } = SHEET.mv; if (!st.y) { toast('Aucun type dans ce domaine'); return; } Object.assign(t, { domainId: st.d, intentionId: st.i, typeId: st.y }); closeSheet(); save(); toast('Technique déplacée'); };
