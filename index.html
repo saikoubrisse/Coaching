@@ -112,7 +112,14 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .hero{position:relative;width:100%;aspect-ratio:16/9;background:var(--s2);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .drlink{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 8px;color:var(--ac);font-size:14px;font-weight:500;text-decoration:none;border-radius:18px}
-.vlinks{display:flex;gap:4px;flex-wrap:wrap}
+.vlinks{display:flex;gap:0;flex-wrap:wrap}
+#upbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(104px + var(--safe-b));z-index:120;background:var(--tx);color:var(--bg);border-radius:12px;padding:10px 12px 10px 16px;min-height:48px;width:min(92vw,420px);display:flex;flex-direction:column;gap:8px;font-size:14px;box-shadow:var(--shadow)}
+#upbar .ur{display:flex;align-items:center;gap:8px}
+#upbar .ur span{flex:1}
+#upbar .trk{height:4px;border-radius:2px;background:rgba(127,127,127,.35);overflow:hidden}
+#upbar .trk i{display:block;height:100%;background:var(--ac)}
+#upbar button{color:#0B57D0;font-weight:500;padding:6px 8px;background:none;border:0;font-size:14px}
+@media (prefers-color-scheme: dark){#upbar .trk i{background:#0B57D0}}
 #fs{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column}
 #fs .vid{flex:1;height:auto;min-height:0}
 #fs .fsbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:flex-start;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;z-index:2;pointer-events:none}
@@ -190,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-12.18';
+const APP_V = '2026-12-13.1';
 
 /* ================= Icônes ================= */
 const P = {
@@ -201,6 +208,8 @@ const P = {
   hist:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', folder:'<path d="M3 7h6l2 2h10v10H3z"/>', link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   drag:'<path d="M5 9h14M5 15h14"/>', check:'<path d="M5 12l5 5 9-10"/>', spark:'<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  down:'<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
+  swap:'<path d="M4 8h13"/><path d="M14 4l4 4-4 4"/><path d="M20 16H7"/><path d="M10 12l-4 4 4 4"/>',
   full:'<path d="M4 9V4h5"/><path d="M15 4h5v5"/><path d="M20 15v5h-5"/><path d="M9 20H4v-5"/>',
   open:'<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', note:'<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
@@ -494,6 +503,80 @@ function prepareNext(ids) {
   if (!pre) { pre = document.createElement('video'); pre.id = 'preNext'; pre.muted = true; pre.preload = 'auto'; pre.setAttribute('playsinline', ''); pre.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px'; document.body.appendChild(pre); }
   if (pre.dataset.pre !== ids[0]) { pre.dataset.pre = ids[0]; pre.src = rawUrl(ids[0]); pre.load(); }
 }
+/* ---------- Vidéo : récupérer dans Photos, remplacer depuis l'iPhone ---------- */
+const UP = { busy: false, file: null };
+function upBar(text, pct, btn) {
+  let b = $('#upbar'); if (text === null) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'upbar'; document.body.appendChild(b); }
+  b.innerHTML = `<div class="ur"><span>${esc(text)}</span>${btn || ''}</div>${pct != null ? `<div class="trk"><i style="width:${Math.round(pct * 100)}%"></i></div>` : ''}`;
+}
+function needV5() { if ((S.serverV || 1) >= 5) return true; toast('Mets d’abord à jour le serveur Google'); return false; }
+function fileContext(id) {
+  const inData = D.variants.some(v => v.fileId === id) || D.exercises.some(e => e.fileId === id);
+  const w = inData ? wantedPath(id) : null;
+  return { path: w && w.path ? w.path : [INBOX], inbox: !w || !w.name };
+}
+function uploadFile(file, name, folder, token, onProg) {
+  return new Promise((resolve, reject) => {
+    const bd = 'cb' + Math.random().toString(36).slice(2);
+    const meta = { name, mimeType: file.type || 'video/quicktime' }; if (folder) meta.parents = [folder];
+    const body = new Blob([`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: ${meta.mimeType}\r\n\r\n`, file, `\r\n--${bd}--`]);
+    const x = new XMLHttpRequest();
+    x.open('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size');
+    x.setRequestHeader('Authorization', 'Bearer ' + token);
+    x.setRequestHeader('Content-Type', 'multipart/related; boundary=' + bd);
+    x.upload.onprogress = e => { if (e.lengthComputable) onProg(e.loaded / e.total); };
+    x.onload = () => { try { const j = JSON.parse(x.responseText); if (x.status >= 200 && x.status < 300 && j.id) resolve(j); else reject(new Error((j.error && j.error.message) || 'Envoi refusé')); } catch (e) { reject(new Error('Envoi refusé')); } };
+    x.onerror = () => reject(new Error('Connexion perdue'));
+    x.send(body);
+  });
+}
+async function replaceVideo(old, file) {
+  if (UP.busy) { toast('Un envoi est déjà en cours'); return; }
+  UP.busy = true;
+  try {
+    const ctx = fileContext(old);
+    upBar('Préparation…', 0);
+    const t = await apiRetry('token', { path: ctx.path }, 60000, 1);
+    const src = S.inbox.find(x => x.id === old) || {};
+    const base = String(src.name || (D.hints[old] || {}).name || (D.files[old] || {}).name || file.name || 'Vidéo').replace(/\.[a-z0-9]{2,4}$/i, '');
+    const ext = ((file.name || '').match(/\.[a-z0-9]{2,4}$/i) || ['.mov'])[0];
+    const up = await uploadFile(file, base + ext, t.folder, t.token, p => upBar('Envoi de la vidéo · ' + Math.round(p * 100) + ' %', p));
+    const nid = up.id;
+    D.variants.forEach(v => { if (v.fileId === old) v.fileId = nid; });
+    D.exercises.forEach(e => { if (e.fileId === old) e.fileId = nid; });
+    D.files[nid] = { path: ctx.path, name: null };
+    if (ctx.inbox) { D.parked[nid] = 1; if (D.hints[old]) D.hints[nid] = D.hints[old]; }
+    const item = { id: nid, name: up.name || base + ext, path: ctx.path, size: +up.size || file.size };
+    if (S.inbox.some(x => x.id === old)) S.inbox = S.inbox.map(x => x.id === old ? item : x); else if (ctx.inbox) S.inbox.push(item);
+    D.trashQ.push(old); delete D.parked[old]; delete D.hints[old]; delete D.files[old];
+    save(true); ensureShared(nid);
+    upBar(null); haptic(); toast('Vidéo remplacée');
+    if (SHEET && SHEET.cf && SHEET.cf.fileId === old) { readCf(); classifyForm(nid, SHEET.cf.st); }
+    else if (SHEET && SHEET.form && SHEET.form.v && SHEET.form.v.fileId === old) { if (typeof readForm === 'function') readForm(); SHEET.form.v.fileId = nid; SHEET.rebuild(); }
+    else { closeSheet(true); render(); }
+  } catch (e) { upBar(null); toast('Envoi impossible : ' + String(e.message || e)); }
+  finally { UP.busy = false; }
+}
+async function downloadVideo(id) {
+  if (UP.busy) { toast('Un envoi est déjà en cours'); return; }
+  UP.busy = true;
+  try {
+    upBar('Préparation…', 0);
+    const t = await apiRetry('token', {}, 60000, 1);
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, { headers: { Authorization: 'Bearer ' + t.token } });
+    if (!r.ok) throw new Error('Google refuse le fichier');
+    const total = +r.headers.get('content-length') || (S.inbox.find(x => x.id === id) || {}).size || 0;
+    const rd = r.body.getReader(); const parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; upBar('Téléchargement · ' + (total ? Math.round(got / total * 100) + ' %' : Math.round(got / 1e6) + ' Mo'), total ? got / total : null); }
+    const src = S.inbox.find(x => x.id === id) || {};
+    const name = src.name || ((D.files[id] || {}).name ? D.files[id].name + '.mov' : 'video.mov');
+    const type = r.headers.get('content-type') || 'video/quicktime';
+    UP.file = new File(parts, name, { type });
+    upBar('Vidéo prête', null, `<button data-act="vidShare">Enregistrer</button><button data-act="vidShareCancel">Annuler</button>`);
+  } catch (e) { upBar(null); toast('Téléchargement impossible : ' + String(e.message || e)); }
+  finally { UP.busy = false; }
+}
 // Lecteur natif de l'iPhone (lumineux, plein écran) ; si Google refuse le fichier, lecteur Drive à la place.
 function vidFail(v) {
   const id = v.dataset.vid;
@@ -512,8 +595,8 @@ function vidFrame(id, cls, style) {
   if (!CONN.vkey) return `<iframe class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   return `<video class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${rawUrl(id)}" poster="${thumbUrl(id)}" controls playsinline preload="auto" onerror="vidFail(this)"></video>`;
 }
-const driveLink = id => `<div class="vlinks"><button class="drlink" data-act="fullVid" data-id="${esc(id)}" style="background:none;border:0">${ic('full', 18)}Plein écran</button>` + driveLink0(id) + '</div>';
-const driveLink0 = id => `<a class="drlink" href="${driveUrl(id)}" target="_blank" rel="noopener">${ic('open', 18)}Ouvrir dans Drive</a>`;
+const driveLink = id => `<div class="vlinks"><button class="drlink" data-act="fullVid" data-id="${esc(id)}" style="background:none;border:0">${ic('full', 18)}Plein écran</button><button class="drlink" data-act="vidToPhotos" data-id="${esc(id)}" style="background:none;border:0">${ic('down', 18)}Photos</button><button class="drlink" data-act="vidReplace" data-id="${esc(id)}" style="background:none;border:0">${ic('swap', 18)}Remplacer</button>` + driveLink0(id) + '</div>';
+const driveLink0 = id => `<a class="drlink" href="${driveUrl(id)}" target="_blank" rel="noopener">${ic('open', 18)}Drive</a>`;
 const thumbHtml = (fileId, cls = 'thumb', size = 16) => fileId ? `<span class="${cls}"><img src="${thumbUrl(fileId)}" alt="" loading="lazy" onerror="this.remove()">${PLAY(size)}</span>` : '';
 const ARMES = [['poings', 'Poings'], ['pieds-poings', 'Pieds-poings'], ['mma', 'Spécifique MMA']];
 const disciplinesOf = t => t.armes === 'poings' ? 'Boxe anglaise, Kick, Striking MMA' : t.armes === 'pieds-poings' ? 'Kick, Striking MMA' : t.armes === 'mma' ? 'Striking MMA' : '';
@@ -1426,6 +1509,19 @@ const ACT = {
   pickFile(el) { const fn = SHEET.onPickFile; fn(el.dataset.id); },
   pmToggle(el) { const pm = SHEET.pm; const id = el.dataset.id; pm.sel.has(id) ? pm.sel.delete(id) : pm.sel.add(id); haptic(); $('#pml').innerHTML = pm.draw(); },
   pmDone() { const pm = SHEET.pm; pm.onDone([...pm.sel]); },
+  vidReplace(el) {
+    if (!needV5()) return;
+    const old = el.dataset.id; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'video/*';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) replaceVideo(old, f); };
+    inp.click();
+  },
+  vidToPhotos(el) { if (!needV5()) return; downloadVideo(el.dataset.id); },
+  vidShare() {
+    const f = UP.file; if (!f) return;
+    if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).then(() => { UP.file = null; upBar(null); }).catch(() => {});
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); UP.file = null; upBar(null); }
+  },
+  vidShareCancel() { UP.file = null; upBar(null); },
   fullVid(el) {
     const id = el.dataset.id; const cur = [...document.querySelectorAll(`[data-vid="${id}"]`)].pop();
     if (cur && cur.tagName === 'VIDEO' && cur.webkitEnterFullscreen && cur.readyState > 0) { cur.webkitEnterFullscreen(); cur.play().catch(() => {}); return; }
