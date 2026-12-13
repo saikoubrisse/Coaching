@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.3';
+const APP_V = '2026-12-13.4';
 
 /* ================= Icônes ================= */
 const P = {
@@ -264,9 +264,9 @@ const AUTO = (() => {
   ];
   const LUTTE = [
     ['Single leg', /single leg|low single/, 'Shoot'], ['Double leg', /double leg/, 'Shoot'], ['High crotch', /high crotch/, 'Shoot'], ['Duck under', /duck under/, 'Shoot'],
-    ['Sasae-tsuri-komi-ashi', /sasae/, 'Balayages'], ['Uchi-mata', /uchi.?mata/, 'Clinch'], ['O-uchi-gari', /\bo.?uchi/, 'Clinch'], ['Ko-uchi-gari', /ko.?uchi/, 'Clinch'],
-    ['Crochetage', /crochetage|inside trip|outside hook/, 'Clinch'], ['Headlock', /headlock/, 'Clinch'], ['Underhook', /underhook/, 'Clinch'],
-    ['Body lock', /body ?lock/, 'Clinch'], ['Balayage', /balayage|foot sweep/, 'Balayages']
+    ['Sasae-tsuri-komi-ashi', /sasae/, 'Balayages'], ['Uchi-mata', /uchi.?mata/, 'Projections'], ['O-uchi-gari', /\bo.?uchi/, 'Balayages'], ['Ko-uchi-gari', /ko.?uchi/, 'Balayages'],
+    ['Crochetage', /crochetage|inside trip|outside hook/, 'Balayages'], ['Headlock', /headlock/, 'Projections'], ['Underhook', /underhook/, 'Contrôles'],
+    ['Body lock', /body ?lock/, 'Projections'], ['Balayage', /balayage|foot sweep/, 'Balayages']
   ];
   const NAMED_SWEEPS = [['Esgrime', /esgrime/], ['Wizard', /wizard/], ['Turtle roll', /turtle roll/]];
   const POS = [['Demi-garde', /demi/], ['100 kg', /100/], ['Montée', /mont/], ['Papillon', /papillon/], ['Tortue', /turtle|tortue|dog fight/], ['Un debout, un au sol', /un debout/], ['Dos', /\bdos\b/], ['Garde', /garde/], ['Debout', /debout/]];
@@ -374,25 +374,30 @@ const AUTO = (() => {
       r.domain = 'Lutte MMA';
       if (/defense/.test(path[2] || '') || /^defense/.test(nb)) r.intention = 'Défense';
       const cage = /cage/.test(where), dos = /(^| \/ )dos$|prise de dos/.test(where);
-      if (/se relever/.test(nb)) { r.type = 'Se relever'; r.intention = 'Défense'; r.tech = cage ? 'Se relever contre la cage' : 'Se relever'; r.variant = strip(b, /se relever( contre la cage)?/) || 'Base'; return sure(); }
-      if (dos) { r.type = 'Dos debout'; r.tech = lt && lt[0] !== 'Body lock' ? lt[0] : 'Takedown depuis le dos'; r.variant = left(b, lt && lt[0] !== 'Body lock' ? lt[1] : /depuis le dos/) || 'Base'; return sure(); }
+      // Le type dit ce qu'on fait ; l'endroit (cage, dos, clinch) va dans la position.
+      if (cage) { r.position = 'Contre la cage'; r.side = r.intention === 'Défense' ? 'dessous' : 'dessus'; }
+      else if (dos) { r.position = 'Dos debout'; r.side = r.intention === 'Défense' ? 'dessous' : 'dessus'; }
+      else if (/clinch/.test(where)) r.position = 'Clinch';
+      if (/se relever/.test(nb)) { r.type = 'Se relever'; r.intention = 'Défense'; if (cage) r.side = 'dessous'; r.tech = cage ? 'Se relever contre la cage' : 'Se relever'; r.variant = strip(b, /se relever( contre la cage)?/) || 'Base'; return sure(); }
+      if (dos) { r.type = lt ? lt[2] : 'Projections'; r.tech = lt && lt[0] !== 'Body lock' ? lt[0] : 'Takedown depuis le dos'; r.variant = left(b, lt && lt[0] !== 'Body lock' ? lt[1] : /depuis le dos/) || 'Base'; return sure(); }
       if (cage) {
-        r.type = 'Contre la cage';
-        if (r.intention === 'Défense') { r.tech = 'Défense contre la cage'; r.variant = left(b, /cage wt?resling|cage wrestling/) || 'Base'; return sure(); }
-        if (/contr[oô]le|lock les jambes|handcuffs/.test(nb)) { r.tech = 'Contrôle contre la cage'; r.variant = left(b, /cage/) || 'Base'; return sure(); }
+        r.type = lt ? lt[2] : 'Projections';
+        if (r.intention === 'Défense') { r.type = 'Contrôles'; r.tech = 'Défense contre la cage'; r.variant = left(b, /cage wt?resling|cage wrestling/) || 'Base'; return sure(); }
+        if (/contr[oô]le|lock les jambes|handcuffs/.test(nb)) { r.type = 'Contrôles'; r.tech = 'Contrôle contre la cage'; r.variant = left(b, /cage/) || 'Base'; return sure(); }
         r.tech = lt ? lt[0] : 'Takedown contre la cage';
         r.variant = left(b, lt ? lt[1] : /contre la cage/) || 'Base'; return sure();
       }
       if (lt) { r.type = lt[2]; r.tech = lt[0]; r.variant = left(b, lt[1]) || 'Base'; return sure(); }
       if (/balayage/.test(where)) { r.type = 'Balayages'; r.tech = 'Balayage'; r.variant = tidy(b); return sure(); }
-      if (/clinch/.test(where) && /takedown/.test(nb)) { r.type = 'Clinch'; r.tech = 'Takedown en clinch'; r.variant = left(b, /(en )?(clinch|darce)/) || 'Base'; return sure(); }
+      if (/clinch/.test(where) && /takedown/.test(nb)) { r.type = 'Projections'; r.tech = 'Takedown en clinch'; r.variant = left(b, /(en )?(clinch|darce)/) || 'Base'; return sure(); }
       return r;
     }
 
     /* ---------- Striking ---------- */
     if (top.indexOf('striking') === 0) {
       r.domain = 'Striking MMA'; const last = f.path[f.path.length - 1] || '', nl = n(last);
-      const T = [[/kick/, 'Pieds'], [/coude|genou|elbow|backfist/, 'Coudes et genoux'], [/cross|jab|uppercut|crochet|hook|direct/, 'Poings'], [/deplacement/, 'Déplacements'], [/clinch/, 'Clinch'], [/cage/, 'Contre la cage'], [/feinte/, 'Feintes']];
+      const T = [[/kick/, 'Pieds'], [/coude|genou|elbow|backfist/, 'Coudes et genoux'], [/cross|jab|uppercut|crochet|hook|direct/, 'Poings'], [/deplacement/, 'Déplacements'], [/feinte/, 'Feintes']];
+      const wh = n(f.path.join(' ')); if (/cage/.test(wh)) r.position = 'Contre la cage'; else if (/clinch/.test(wh)) r.position = 'Clinch';
       const t = T.find(([re]) => re.test(nl)); if (!t || /astuce/.test(nl)) return r;
       r.type = t[1];
       r.tech = nl === 'kick' ? '' : nl === 'coudes' ? 'Coude' : /backfist|backelbow/.test(nl) ? 'Back elbow' : cap(last.replace(/\s+kick$/i, ' kick').toLowerCase());
@@ -412,8 +417,8 @@ const AUTO = (() => {
 
 /* ================= Données ================= */
 const TREE = {
-  'd-str': ['Poings', 'Pieds', 'Coudes et genoux', 'Feintes', 'Déplacements', 'Clinch', 'Contre la cage'],
-  'd-lut': ['Shoot', 'Clinch', 'Balayages', 'Contre la cage', 'Dos debout', 'Se relever'],
+  'd-str': ['Poings', 'Pieds', 'Coudes et genoux', 'Feintes', 'Déplacements'],
+  'd-lut': ['Shoot', 'Projections', 'Balayages', 'Contrôles', 'Se relever'],
   'd-gra': ['Soumissions', 'Sorties', 'Renversements', 'Passages de garde', 'Contrôles', 'Ground and pound', 'Scramble'],
   'd-sho': ['Frappe vers lutte', 'Lutte vers frappe', 'Sol vers debout', 'Enchaînements']
 };
@@ -430,6 +435,9 @@ function defaultSides(name) {
   return sidesOf2('Au-dessus', 'En dessous');
 }
 const LUTTE_POS = ['Distance', 'Clinch', 'Contre la cage', 'Dos debout'];
+const STRIKING_POS = ['Distance', 'Clinch', 'Contre la cage'];
+// Types qui sont en fait des endroits : ils deviennent des positions.
+const PLACE_TYPES = ['clinch', 'contre la cage', 'dos debout'];
 function defaultTypes() {
   const T = [];
   Object.entries(TREE).forEach(([d, L0]) => {
@@ -450,7 +458,7 @@ function defaultData() {
     },
     cats: [{ id: 'c-str', name: 'Striking MMA', domainId: 'd-str', order: 0 }, { id: 'c-lut', name: 'Lutte MMA', domainId: 'd-lut', order: 1 }, { id: 'c-mma', name: 'MMA', domainId: 'd-sho', order: 2 }, { id: 'c-gra', name: 'Grappling MMA', domainId: 'd-gra', order: 3 }],
     domains: dom, intentions: defaultIntentions(), types: defaultTypes(),
-    positions: POSITIONS.map((name, i) => ({ id: 'p' + i, name, order: i, domainId: 'd-gra', sides: defaultSides(name) })).concat(LUTTE_POS.map((name, i) => ({ id: 'pl' + i, name, order: i, domainId: 'd-lut', sides: defaultSides(name) }))),
+    positions: POSITIONS.map((name, i) => ({ id: 'p' + i, name, order: i, domainId: 'd-gra', sides: defaultSides(name) })).concat(LUTTE_POS.map((name, i) => ({ id: 'pl' + i, name, order: i, domainId: 'd-lut', sides: defaultSides(name) }))).concat(STRIKING_POS.map((name, i) => ({ id: 'ps' + i, name, order: i, domainId: 'd-str', sides: defaultSides(name) }))),
     techniques: [], variants: [], links: [], exercises: [], warmups: [], themes: [],
     cycles: {}, cycleLog: [], plans: {}, libres: [], files: {}, parked: {}, hints: {}, trashQ: []
   };
@@ -471,6 +479,15 @@ function migrate(d) {
     d.positions.forEach(p => { if (!p.domainId) p.domainId = gra || ''; if (!p.sides) p.sides = defaultSides(p.name); });
     if (lut && !d.positions.some(p => p.domainId === lut)) LUTTE_POS.forEach((name, i) => d.positions.push({ id: uid() + 'l' + i, name, order: i, domainId: lut, sides: defaultSides(name) }));
     d.posV = 1;
+  }
+  // Plus de doublons : Clinch, Contre la cage et Dos debout sont des positions, plus des types.
+  if (d.posV < 2) {
+    const dom = name => (d.domains.find(x => norm(x.name).indexOf(name) === 0) || {}).id;
+    const lut = dom('lutte'), str = dom('striking');
+    d.types = d.types.filter(y => !((y.domainId === lut || y.domainId === str) && PLACE_TYPES.includes(norm(y.name)) && !d.techniques.some(t => t.typeId === y.id)));
+    if (lut) ['Projections', 'Contrôles'].forEach((name, i) => { if (!d.types.some(y => y.domainId === lut && norm(y.name) === norm(name) && !y.intentionId)) d.types.push({ id: uid() + 'y' + i, domainId: lut, name, order: 1 + i }); });
+    if (str && !d.positions.some(p => p.domainId === str)) STRIKING_POS.forEach((name, i) => d.positions.push({ id: uid() + 's' + i, name, order: i, domainId: str, sides: defaultSides(name) }));
+    d.posV = 2;
   }
   return d;
 }
