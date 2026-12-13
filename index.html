@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.12';
+const APP_V = '2026-12-13.13';
 
 /* ================= Icônes ================= */
 const P = {
@@ -494,6 +494,12 @@ function migrate(d) {
     const str = (d.domains.find(x => norm(x.name).indexOf('striking') === 0) || {}).id;
     const con = d.intentions.find(i => norm(i.name) === 'contre'); if (con && str && !con.domainIds) con.domainIds = [str];
     d.posV = 3;
+  }
+  // Catalogue des techniques par type (les soumissions, les shoots…), modifiable dans Réglages.
+  if (d.posV < 4) {
+    d.catalog = d.catalog || {};
+    d.types.filter(y => !y.intentionId).forEach(y => { if (!d.catalog[y.id]) d.catalog[y.id] = AUTO.known(y.name); });
+    d.posV = 4;
   }
   return d;
 }
@@ -927,6 +933,7 @@ function render() {
     else if (r[0] === 'famille') html = vFamily(r[1], r[2], r[3]);
     else if (r[0] === 'historique') html = vHist(r[1] || 'semaines');
     else if (r[0] === 'hist-libre') html = vLibreSaved(r[1]);
+    else if (r[0] === 'reglages' && r[1] === 'classement') html = vClassement(r[2], r[3]);
     else if (r[0] === 'reglages') html = vSettings();
     else if (r[0] === 'recherche') html = vSearch();
     else html = vWeek();
@@ -1219,10 +1226,11 @@ function vPosition(pid) {
 
 /* ---------- Technique ---------- */
 // Toutes les techniques d'un type (D'arce choke, Anaconda choke…) : celles déjà créées et celles du catalogue.
+const catNames = yId => ((D.catalog || {})[yId] || []).slice();
 function famNames(dId, yId) {
   const y = get('types', yId); const m = new Map();
   D.techniques.filter(t => t.domainId === dId && t.typeId === yId).forEach(t => { if (!m.has(norm(t.name))) m.set(norm(t.name), t.name); });
-  if (y) AUTO.known(y.name).forEach(nm => { if (!m.has(norm(nm))) m.set(norm(nm), nm); });
+  if (y) catNames(y.id).forEach(nm => { if (!m.has(norm(nm))) m.set(norm(nm), nm); });
   return [...m.values()].sort((a, b) => a.localeCompare(b, 'fr'));
 }
 const famTech = (dId, yId, iId, name) => D.techniques.find(t => t.domainId === dId && t.typeId === yId && t.intentionId === iId && norm(t.name) === norm(name));
@@ -1260,6 +1268,49 @@ function vFamily(dId, yId, name) {
 }
 // Renommer, déplacer ou supprimer une technique entière (attaque, défense et contre ensemble).
 function famTechs(dId, yId, name) { return D.techniques.filter(t => t.domainId === dId && t.typeId === yId && norm(t.name) === norm(name)); }
+function famRename(dId, yId, old, v) {
+  famTechs(dId, yId, old).forEach(t => t.name = v);
+  const c = D.catalog[yId]; if (c) { const k = c.findIndex(x => norm(x) === norm(old)); if (k >= 0) c[k] = v; else if (!c.some(x => norm(x) === norm(v))) c.push(v); }
+  save(true);
+}
+function famDelete(dId, yId, n, after) {
+  const ts = famTechs(dId, yId, n); const ids = new Set(ts.map(t => t.id)); const nv = D.variants.filter(v => ids.has(v.techId)).length;
+  const go = () => {
+    const snap = JSON.stringify(D), inboxSnap = S.inbox.slice();
+    D.variants.filter(v => ids.has(v.techId)).forEach(v => { if (v.fileId) { const f = D.files[v.fileId] || {}; D.parked[v.fileId] = 1; D.hints[v.fileId] = { name: (v.src || {}).name || f.name || v.name, path: (v.src || {}).path || f.path || [] }; if (!S.inbox.some(x => x.id === v.fileId)) S.inbox.unshift({ id: v.fileId, name: f.name || v.name, path: f.path || [], at: Date.now() }); } });
+    D.variants = D.variants.filter(v => !ids.has(v.techId)); D.links = D.links.filter(l => !ids.has(l.a) && !ids.has(l.b)); D.exercises.forEach(e => e.techIds = (e.techIds || []).filter(x => !ids.has(x))); D.warmups.forEach(e => e.techIds = (e.techIds || []).filter(x => !ids.has(x)));
+    D.techniques = D.techniques.filter(t => !ids.has(t.id)); if (D.catalog[yId]) D.catalog[yId] = D.catalog[yId].filter(x => norm(x) !== norm(n));
+    save(true); if (after) after(); else render();
+    toast('« ' + n + ' » supprimée', 'Annuler', () => { D = JSON.parse(snap); S.inbox = inboxSnap; save(); });
+  };
+  if (nv) confirm2('Supprimer « ' + n + ' » ?', nv + ' vidéo' + (nv > 1 ? 's retournent' : ' retourne') + ' dans À classer.', 'Supprimer', go); else go();
+}
+// Réglages › Classement : tout créer, renommer, réordonner et supprimer (domaines, types, techniques, intentions, positions).
+function vClassement(dId, yId) {
+  const addRow = (act, label, data = '') => `<button class="row" data-act="${act}" ${data}><span class="ico" style="color:var(--ac)">${ic('plus', 20)}</span><span class="tt"><span class="t1" style="color:var(--ac)">${esc(label)}</span></span></button>`;
+  if (!dId) {
+    let h = bar('Classement', true);
+    h += `<div class="sec"><h3>Domaines</h3></div><div class="list" data-sort="domains">${D.domains.slice().sort(byOrder).map(d => swRow('domain', d.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(d.name)}</span></span><span class="chev">${ic('chev', 20)}</span>`, { href: '#/reglages/classement/' + d.id, sort: true })).join('')}${addRow('addDomain', 'Nouveau domaine')}</div>`;
+    return h;
+  }
+  const d = domOf(dId); if (!d) return bar('Classement', true) + '<div class="empty">Introuvable</div>';
+  if (!yId) {
+    let h = bar(d.name, true);
+    h += `<div class="sec"><h3>Types</h3></div><div class="list" data-sort="types">${typesFor(d.id, null).map(y => { const n = famNames(d.id, y.id).length;
+      return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span><span class="t2">${n ? n + ' technique' + (n > 1 ? 's' : '') : 'Aucune technique'}</span></span><span class="chev">${ic('chev', 20)}</span>`, { href: `#/reglages/classement/${d.id}/${y.id}`, sort: true }); }).join('')}${addRow('addType', 'Nouveau type', `data-d="${d.id}"`)}</div>`;
+    h += `<div class="sec"><h3>Intentions</h3></div><div class="list" data-sort="intentions">${actionIntents(d.id).map(i => swRow('intention', i.id, `<span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(i.name)}</span></span><span class="ico" style="background:none">${ic('more', 20)}</span>`, { act: 'itemMenu', sort: true })).join('')}${addRow('addIntention', 'Nouvelle intention')}</div>`;
+    const ps = positionsFor(d.id);
+    h += `<div class="sec"><h3>Positions</h3></div><div class="list" data-sort="positions">${ps.map(p => swRow('position', p.id, `<span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(p.name)}</span>${(p.sides || []).length ? `<span class="t2">${esc(p.sides.map(x => x.name).join(' · '))}</span>` : ''}</span>`, { act: 'editPosition', sort: true })).join('')}${addRow('addPosition', 'Nouvelle position', `data-d="${d.id}"`)}</div>`;
+    return h + '<div style="height:24px"></div>';
+  }
+  const y = get('types', yId); if (!y) return bar('Classement', true) + '<div class="empty">Introuvable</div>';
+  let h = bar(y.name, true);
+  h += `<div style="padding:4px 20px 8px" class="small mu">${esc(d.name)}</div>`;
+  const names = famNames(d.id, y.id);
+  h += `<div class="list">${names.map(nm => { const nv = famTechs(d.id, y.id, nm).reduce((a, t) => a + techVariants(t.id).length, 0);
+    return `<button class="row" data-act="cnMenu" data-d="${d.id}" data-y="${y.id}" data-n="${esc(nm)}"><span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t1">${esc(nm)}</span><span class="t2">${nv ? nv + ' vidéo' + (nv > 1 ? 's' : '') : 'Vide'}</span></span><span class="ico" style="background:none">${ic('more', 20)}</span></button>`; }).join('')}${addRow('cnAdd', 'Nouvelle technique', `data-d="${d.id}" data-y="${y.id}"`)}</div>`;
+  return h + '<div style="height:24px"></div>';
+}
 function famMove(dId, yId, name) {
   const st = { d: dId, y: yId };
   const draw = () => { const types = typesFor(st.d, null); if (!types.find(y => y.id === st.y)) st.y = types[0] ? types[0].id : null;
@@ -1355,6 +1406,7 @@ function searchResults(n) {
 function vSettings() {
   let h = bar(L('reglages'), false);
   h += `<div class="sec"><h3>Appli</h3></div><div class="field"><label for="appName">Nom de l’appli</label><input id="appName" data-set="appName" value="${esc(D.settings.appName)}"></div>`;
+  h += `<div class="sec"><h3>Classement</h3></div><div class="list"><a class="row" href="#/reglages/classement"><span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">Domaines, types, techniques</span><span class="t2">Intentions, positions et côtés</span></span><span class="chev">${ic('chev', 20)}</span></a></div>`;
   h += `<div class="sec"><h3>Planning de la semaine</h3></div><div class="list">`;
   [1, 2, 3, 4, 5, 6, 0].forEach(dow => {
     const w = D.settings.week.find(x => x.dow === dow);
@@ -1575,7 +1627,7 @@ function classifyForm(fileId, st) {
     // Noms déjà connus pour ce type : le catalogue (Anaconda choke, D'arce choke…) et ceux rangés ailleurs sous le même type.
     const yName = (get('types', st.y) || {}).name || '';
     const have = new Set(techs.map(t => norm(t.name))); const kn = new Map();
-    AUTO.known(yName).concat(D.techniques.filter(t => t.domainId === st.d && norm((get('types', t.typeId) || {}).name) === norm(yName)).map(t => t.name))
+    catNames(st.y).concat(D.techniques.filter(t => t.domainId === st.d && norm((get('types', t.typeId) || {}).name) === norm(yName)).map(t => t.name))
       .forEach(nm => { const k = norm(nm); if (!have.has(k) && !kn.has(k)) kn.set(k, nm); });
     if (!st.seen && st.t === 'new' && st.newT) { const k = norm(st.newT); const ex = techs.find(t => norm(t.name) === k); if (ex) st.t = ex.id; else if (kn.has(k)) st.t = 'k:' + kn.get(k); }
     if (st.t && st.t !== 'new' && !st.t.startsWith('k:') && !techs.find(t => t.id === st.t)) st.t = '';
@@ -1784,24 +1836,19 @@ const ACT = {
   libreSave() { const L0 = S.libre; prompt2('Enregistrer la séance', '', name => { D.libres.push(Object.assign({ id: uid(), date: iso(new Date()), title: name }, JSON.parse(JSON.stringify(L0)))); save(true); toast('Séance enregistrée'); render(); }, { placeholder: 'Cours privé, stage…', ok: 'Enregistrer' }); },
   libreReopen(el) { const s = D.libres.find(x => x.id === el.dataset.id); if (!s) return; S.libre = { catId: s.catId, armes: s.armes || '', techId: s.techId, variantId: s.variantId, exIds: (s.exIds || []).slice(), warmupId: s.warmupId, themeId: s.themeId }; LS.set('libre', S.libre); location.hash = '#/libre'; },
   // Banque
-  addDomain() { prompt2('Nouveau domaine', '', v => { D.domains.push({ id: uid(), name: v, order: D.domains.length }); save(); }); },
-  addIntention() { const dId = route()[2]; prompt2('Nouvelle intention', '', v => { D.intentions.push({ id: uid(), name: v, order: D.intentions.length, domainIds: dId ? [dId] : [] }); save(); }); },
+  addDomain() { prompt2('Nouveau domaine', '', v => { if (D.domains.some(d => norm(d.name) === norm(v))) { toast('Ce domaine existe déjà'); return; } D.domains.push({ id: uid(), name: v, order: D.domains.length }); save(); }); },
+  addIntention() { const dId = route()[2]; prompt2('Nouvelle intention', '', v => { if (intentionsFor(dId).some(i => norm(i.name) === norm(v))) { toast('Cette intention existe déjà'); return; } D.intentions.push({ id: uid(), name: v, order: D.intentions.length, domainIds: dId ? [dId] : [] }); save(); }); },
   idTog(el) { const m = SHEET.idm; const id = el.dataset.id; if (m.sel.has(id)) m.sel.delete(id); else m.sel.add(id); $('#idList').innerHTML = m.draw(); },
   idOk() { const m = SHEET.idm; if (!m.sel.size) { toast('Choisis au moins un domaine'); return; } m.it.domainIds = m.sel.size === D.domains.length ? [] : [...m.sel]; closeSheet(); save(); toast('Domaines enregistrés'); },
-  addType(el) { const it = get('intentions', el.dataset.i); prompt2('Nouveau type', '', v => { const y = { id: uid(), domainId: el.dataset.d, name: v, order: typesFor(el.dataset.d, el.dataset.i).length }; if (it && it.own) y.intentionId = it.id; D.types.push(y); save(); }); },
+  addType(el) { const it = get('intentions', el.dataset.i); prompt2('Nouveau type', '', v => { if (D.types.some(y => y.domainId === el.dataset.d && norm(y.name) === norm(v))) { toast('Ce type existe déjà'); return; } const y = { id: uid(), domainId: el.dataset.d, name: v, order: typesFor(el.dataset.d, el.dataset.i).length }; if (it && it.own) y.intentionId = it.id; D.types.push(y); if (!y.intentionId) { D.catalog = D.catalog || {}; D.catalog[y.id] = []; } save(); }); },
   addTech(el) { const { d, i, y } = el.dataset; prompt2('Nouvelle technique', '', v => { const t = { id: uid(), name: v, domainId: d, intentionId: i, typeId: y, armes: '', order: D.techniques.length }; D.techniques.push(t); save(true); location.hash = '#/tech/' + t.id; }, { placeholder: 'Anaconda choke' }); },
   setArmes(el) { const t = get('techniques', el.dataset.id); t.armes = t.armes === el.dataset.v ? '' : el.dataset.v; haptic(); save(); },
   addVariant(el) { variantForm(el.dataset.id); },
   famMenu(el) { const { d, y, n } = el.dataset; const ts = famTechs(d, y, n);
     menu(n, [
-      { label: 'Renommer', icon: 'note', fn: () => prompt2('Renommer', n, v => { ts.forEach(t => t.name = v); save(true); location.hash = famHref(d, y, v); }) },
+      { label: 'Renommer', icon: 'note', fn: () => prompt2('Renommer', n, v => { famRename(d, y, n, v); location.hash = famHref(d, y, v); }) },
       { label: 'Déplacer', icon: 'folder', fn: () => famMove(d, y, n) },
-      { label: 'Supprimer', icon: 'close', red: true, fn: () => confirm2('Supprimer « ' + n + ' » ?', 'Ses vidéos retournent dans À classer.', 'Supprimer', () => {
-        const snap = JSON.stringify(D), inboxSnap = S.inbox.slice(); const ids = new Set(ts.map(t => t.id));
-        D.variants.filter(v => ids.has(v.techId)).forEach(v => { if (v.fileId) { const f = D.files[v.fileId] || {}; D.parked[v.fileId] = 1; D.hints[v.fileId] = { name: (v.src || {}).name || f.name || v.name, path: (v.src || {}).path || f.path || [] }; if (!S.inbox.some(x => x.id === v.fileId)) S.inbox.unshift({ id: v.fileId, name: f.name || v.name, path: f.path || [], at: Date.now() }); } });
-        D.variants = D.variants.filter(v => !ids.has(v.techId)); D.links = D.links.filter(l => !ids.has(l.a) && !ids.has(l.b)); D.exercises.forEach(e => e.techIds = (e.techIds || []).filter(x => !ids.has(x))); D.warmups.forEach(e => e.techIds = (e.techIds || []).filter(x => !ids.has(x)));
-        D.techniques = D.techniques.filter(t => !ids.has(t.id)); save(true); history.back();
-        toast('Technique supprimée', 'Annuler', () => { D = JSON.parse(snap); S.inbox = inboxSnap; save(); }); }) }
+      { label: 'Supprimer', icon: 'close', red: true, fn: () => famDelete(d, y, n, () => history.back()) }
     ]); },
   famArmes(el) { const { d, y, n, v } = el.dataset; const ts = famTechs(d, y, n); if (!ts.length) ts.push(ensureTech(d, y, actionIntents(d)[0].id, n)); const cur = ts[0].armes; ts.forEach(t => t.armes = cur === v ? '' : v); haptic(); save(); },
   fmOk() { const m = SHEET.fm; const { st } = m; if (!st.y) { toast('Aucun type dans ce domaine'); return; }
@@ -1810,6 +1857,12 @@ const ACT = {
       else Object.assign(t, { domainId: st.d, typeId: st.y }); });
     closeSheet(); save(true); location.hash = famHref(st.d, st.y, m.name); toast('Technique déplacée'); },
   addFam(el) { const { d, y } = el.dataset; prompt2('Nouvelle technique', '', v => { ensureTech(d, y, actionIntents(d)[0].id, v); save(true); location.hash = famHref(d, y, v); }); },
+  itemMenu(el) { const r = el.closest('[data-lp]'); if (r) { const [k, id] = r.dataset.lp.split(':'); lpMenu(k, id); } },
+  cnMenu(el) { const { d, y, n } = el.dataset;
+    menu(n, [{ label: 'Ouvrir', icon: 'open', fn: () => { location.hash = famHref(d, y, n); } },
+      { label: 'Renommer', icon: 'note', fn: () => prompt2('Renommer', n, v => famRename(d, y, n, v)) },
+      { label: 'Supprimer', icon: 'close', red: true, fn: () => famDelete(d, y, n) }]); },
+  cnAdd(el) { const { d, y } = el.dataset; prompt2('Nouvelle technique', '', v => { D.catalog[y] = D.catalog[y] || []; if (!famNames(d, y).some(x => norm(x) === norm(v))) D.catalog[y].push(v); save(); }); },
   famOpen(el) { const { d, y, i, n } = el.dataset; const t = ensureTech(d, y, i, n); save(true); location.hash = '#/tech/' + t.id; },
   famAdd(el) { const { d, y, i, n } = el.dataset; const t = ensureTech(d, y, i, n); save(true); variantForm(t.id); },
   openVariant(el) { const v = get('variants', el.dataset.id); if (!v) return; if (v.fileId) playSheet(v.fileId, vLabel(v), 'variant', v.id); else variantForm(v.techId, v); },
