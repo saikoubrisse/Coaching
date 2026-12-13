@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.1';
+const APP_V = '2026-12-13.2';
 
 /* ================= Icônes ================= */
 const P = {
@@ -502,6 +502,11 @@ function prepareNext(ids) {
   let pre = document.getElementById('preNext');
   if (!pre) { pre = document.createElement('video'); pre.id = 'preNext'; pre.muted = true; pre.preload = 'auto'; pre.setAttribute('playsinline', ''); pre.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px'; document.body.appendChild(pre); }
   if (pre.dataset.pre !== ids[0]) { pre.dataset.pre = ids[0]; pre.src = rawUrl(ids[0]); pre.load(); }
+}
+function filterInbox(q) {
+  const n = norm(q || '').trim();
+  document.querySelectorAll('[data-nm]').forEach(r => { r.style.display = !n || r.dataset.nm.includes(n) ? '' : 'none'; });
+  document.querySelectorAll('main .list').forEach(l => { const vis = [...l.querySelectorAll('[data-nm]')].filter(r => r.style.display !== 'none').length; if (!l.querySelector('[data-nm]')) return; l.style.display = vis ? '' : 'none'; const sec = l.previousElementSibling; if (sec && sec.classList.contains('sec')) { sec.style.display = vis ? '' : 'none'; const c = sec.querySelector('.small'); if (c) c.textContent = vis; } });
 }
 /* ---------- Vidéo : récupérer dans Photos, remplacer depuis l'iPhone ---------- */
 const UP = { busy: false, file: null };
@@ -1074,8 +1079,11 @@ function vBank(tab, path) {
       const groups = inboxGroups();
       const dirty = S.inbox.some(f => JSON.stringify(f.path) !== JSON.stringify([INBOX]) && !D.parked[f.id]) || (S.others || []).some(AUTO.isAlias);
       h += `<div style="display:flex;align-items:center;gap:8px;padding:12px 8px 0 16px">${dirty ? `<button class="btn tonal" data-act="autoOpen" style="height:40px">${ic('refresh', 18)}Nettoyer le Drive</button>` : `<button class="btn tonal" data-act="classify" data-id="${esc(inboxOrder()[0].id)}" style="height:40px">${ic('video', 18)}Tout passer en revue</button>`}<span style="flex:1"></span><button class="ib" data-act="refreshDrive" aria-label="Actualiser">${ic('refresh', 22)}</button></div>`;
+      const ms = localStorage.getItem('ac-insort') || 'recent';
+      h += `<div style="padding:12px 16px 0"><input id="inQ" type="search" placeholder="Rechercher une vidéo" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="filterInbox(this.value)" style="width:100%;height:44px;border-radius:22px;border:1px solid var(--ln);background:var(--s1);color:var(--tx);padding:0 18px;font-size:16px"></div>`;
+      h += `<div class="chips" style="padding:12px 16px 0">${IN_SORTS.map(([k, l]) => `<button class="chip ${ms === k ? 'on' : ''}" data-act="inSort" data-v="${k}">${l}</button>`).join('')}</div>`;
       Object.keys(groups).forEach(g => {
-        h += `<div class="sec" style="padding-top:8px"><h3>${esc(g)}</h3><span class="small mu">${groups[g].length}</span></div><div class="list">${groups[g].map(f => `<button class="row" data-act="classify" data-id="${esc(f.id)}">${thumbHtml(f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(f.name)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`).join('')}</div>`;
+        h += `<div class="sec" style="padding-top:8px"><h3>${esc(g)}</h3><span class="small mu">${groups[g].length}</span></div><div class="list">${groups[g].map(f => `<button class="row" data-act="classify" data-id="${esc(f.id)}" data-nm="${esc(norm(f.name))}">${thumbHtml(f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(f.name)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`).join('')}</div>`;
       });
     }
   }
@@ -1358,7 +1366,18 @@ function pickInboxFile(onPick, onCancel) {
 // Classer une vidéo
 const srcOf = f => D.hints[f.id] ? Object.assign({}, f, D.hints[f.id]) : f;
 // Vidéos à classer, regroupées par ancien dossier (les nouvelles d'abord), dans l'ordre de la revue.
+// Tri de « À classer » : récents (par défaut), anciens, nom, dossier d'origine.
+const IN_SORTS = [['recent', 'Récents'], ['old', 'Anciens'], ['name', 'Nom'], ['folder', 'Dossier']];
 function inboxGroups() {
+  const mode = localStorage.getItem('ac-insort') || 'recent';
+  const byNm = (a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true });
+  if (mode === 'name') return S.inbox.length ? { 'De A à Z': S.inbox.slice().sort(byNm) } : {};
+  if (mode === 'recent' || mode === 'old') {
+    const L0 = S.inbox.slice().sort((a, b) => ((b.at || 0) - (a.at || 0)) * (mode === 'old' ? -1 : 1) || byNm(a, b));
+    const now = new Date(); const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const label = f => !f.at ? 'Date inconnue' : f.at >= d0 ? 'Aujourd’hui' : f.at >= d0 - 86400000 ? 'Hier' : f.at >= d0 - 6 * 86400000 ? 'Cette semaine' : f.at >= d0 - 30 * 86400000 ? 'Ce mois-ci' : new Date(f.at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase());
+    const out = {}; L0.forEach(f => { const g = label(f); (out[g] = out[g] || []).push(f); }); return out;
+  }
   const groups = {}; S.inbox.forEach(f => { const p = srcOf(f).path; const g = JSON.stringify(p) === JSON.stringify([INBOX]) || !p.length ? 'Nouvelles' : p.join(' › '); (groups[g] = groups[g] || []).push(f); });
   const keys = Object.keys(groups).sort((a, b) => (a === 'Nouvelles' ? -1 : b === 'Nouvelles' ? 1 : a.localeCompare(b, 'fr')));
   const out = {}; keys.forEach(k => { out[k] = groups[k].sort((a, b) => a.name.localeCompare(b.name, 'fr')); }); return out;
@@ -1509,6 +1528,7 @@ const ACT = {
   pickFile(el) { const fn = SHEET.onPickFile; fn(el.dataset.id); },
   pmToggle(el) { const pm = SHEET.pm; const id = el.dataset.id; pm.sel.has(id) ? pm.sel.delete(id) : pm.sel.add(id); haptic(); $('#pml').innerHTML = pm.draw(); },
   pmDone() { const pm = SHEET.pm; pm.onDone([...pm.sel]); },
+  inSort(el) { localStorage.setItem('ac-insort', el.dataset.v); haptic(); render(); },
   vidReplace(el) {
     if (!needV5()) return;
     const old = el.dataset.id; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'video/*';

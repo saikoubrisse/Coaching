@@ -29,7 +29,7 @@ function setup() {
 
 /* ---------- Appli web ---------- */
 function doGet() {
-  return out_({ ok: true, app: 'Coaching', v: 5 });
+  return out_({ ok: true, app: 'Coaching', v: 6 });
 }
 
 function doPost(e) {
@@ -39,23 +39,23 @@ function doPost(e) {
   if (!key || req.key !== key) return out_({ ok: false, error: 'Clé incorrecte' });
   // Lecture rapide, en petites demandes : les données, puis un dossier à la fois.
   if (req.action === 'data') {
-    try { return out_({ ok: true, v: 5, data: readData_(), root: rootFolder_().getId() }); }
+    try { return out_({ ok: true, v: 6, data: readData_(), root: rootFolder_().getId() }); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'list') {
-    try { return out_(Object.assign({ ok: true, v: 5 }, listFolder_(req.folder))); }
+    try { return out_(Object.assign({ ok: true, v: 6 }, listFolder_(req.folder))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'prune') {
     const done = [];
     (req.ids || []).slice(0, 100).forEach(function (id) { try { if (pruneFolder_(id)) done.push(id); } catch (e) {} });
-    return out_({ ok: true, v: 5, pruned: done });
+    return out_({ ok: true, v: 6, pruned: done });
   }
   // Jeton temporaire (1 h) pour envoyer ou récupérer une vidéo directement depuis l'iPhone.
   if (req.action === 'token') {
     try {
       const folder = req.path && req.path.length ? ensurePath_(req.path).getId() : null;
-      return out_({ ok: true, v: 5, token: ScriptApp.getOAuthToken(), folder: folder });
+      return out_({ ok: true, v: 6, token: ScriptApp.getOAuthToken(), folder: folder });
     } catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'load') {
@@ -64,7 +64,7 @@ function doPost(e) {
       const list = listVideos_();
       const lock = LockService.getScriptLock();
       if (lock.tryLock(1000)) { try { cleanEmpty_(rootFolder_(), 0); } finally { lock.releaseLock(); } }
-      return out_({ ok: true, v: 5, data: readData_(), files: list.videos, others: list.others });
+      return out_({ ok: true, v: 6, data: readData_(), files: list.videos, others: list.others });
     } catch (err) {
       return out_({ ok: false, error: String(err && err.message || err) });
     }
@@ -75,7 +75,7 @@ function doPost(e) {
     (req.ids || []).slice(0, 50).forEach(function (id) {
       try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); done.push(id); } catch (e) {}
     });
-    return out_({ ok: true, v: 5, shared: done });
+    return out_({ ok: true, v: 6, shared: done });
   }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(60000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
@@ -83,7 +83,7 @@ function doPost(e) {
     if (req.action === 'save') {
       if (req.data) writeData_(req.data);
       const res = applyMoves_(req.moves || []);
-      return out_({ ok: true, v: 5, moved: res.moved, trashed: res.trashed });
+      return out_({ ok: true, v: 6, moved: res.moved, trashed: res.trashed });
     }
     return out_({ ok: false, error: 'Action inconnue' });
   } catch (err) {
@@ -147,7 +147,7 @@ function listVideos_() {
       const name = f.getName();
       const mime = f.getMimeType() || '';
       if (JUNK.test(name)) { try { f.setTrashed(true); } catch (e) {} continue; }
-      if (mime.indexOf('video/') === 0 || VIDEO_EXT.test(name)) videos.push({ id: f.getId(), name: name, path: path, size: f.getSize() });
+      if (mime.indexOf('video/') === 0 || VIDEO_EXT.test(name)) videos.push({ id: f.getId(), name: name, path: path, size: f.getSize(), at: f.getDateCreated().getTime() });
       else if ((/\salias$/i.test(name) || (mime === 'application/octet-stream' && name.indexOf('.') < 0)) && f.getSize() < 20000) others.push({ id: f.getId(), name: name, path: path, size: f.getSize() });
     }
     const subs = folder.getFolders();
@@ -170,7 +170,7 @@ function listFolder_(id) {
     if (JUNK.test(name)) { try { f.setTrashed(true); } catch (e) {} continue; }
     count++;
     const mime = f.getMimeType() || '';
-    if (mime.indexOf('video/') === 0 || VIDEO_EXT.test(name)) videos.push({ id: f.getId(), name: name, size: f.getSize() });
+    if (mime.indexOf('video/') === 0 || VIDEO_EXT.test(name)) videos.push({ id: f.getId(), name: name, size: f.getSize(), at: f.getDateCreated().getTime() });
     else if ((/\salias$/i.test(name) || (mime === 'application/octet-stream' && name.indexOf('.') < 0)) && f.getSize() < 20000) others.push({ id: f.getId(), name: name, size: f.getSize() });
   }
   const subs = folder.getFolders();
