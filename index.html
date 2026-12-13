@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.13';
+const APP_V = '2026-12-13.14';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1127,7 +1127,7 @@ function vBank(tab, path) {
       if (nI || nR) h += `<div style="padding:12px 16px 4px" class="chips">${nI ? `<a class="chip on" href="#/banque/aclasser">${esc(L('aclasser'))}<span class="n">${nI}</span></a>` : ''}${nR ? `<a class="chip" href="#/banque/techniques/recents">Classées récemment</a>` : ''}</div>`;
       h += `<div class="list" data-sort="domains">${D.domains.slice().sort(byOrder).map(d => { const n = D.techniques.filter(t => hasVids(t) && t.domainId === d.id).length;
         return swRow('domain', d.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(d.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}`, sort: true }); }).join('')}</div>`;
-      fab = `<button class="fab" data-act="addDomain" aria-label="Ajouter un domaine">${ic('plus')}</button>`;
+      fab = `<button class="fab" data-act="addDomain">${ic('plus')}Domaine</button>`;
     } else if (!iId) {
       const d = domOf(dId); if (!d) return vBank('techniques', []);
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<span>${esc(d.name)}</span></div>`;
@@ -1143,7 +1143,7 @@ function vBank(tab, path) {
           return swRow('position', p.id, `<span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(p.name)}</span>${(p.sides || []).length ? `<span class="t2">${esc(p.sides.map(x => x.name).join(' · '))}</span>` : ''}</span><span class="ct">${n}</span>`, { href: `#/banque/position/${p.id}`, sort: true }); }).join('')}
           <button class="row" data-act="addPosition" data-d="${d.id}"><span class="ico" style="color:var(--ac)">${ic('plus', 20)}</span><span class="tt"><span class="t1" style="color:var(--ac)">Nouvelle position</span></span></button></div>`;
       }
-      fab = `<button class="fab" data-act="addType" data-d="${d.id}" aria-label="Ajouter un type">${ic('plus')}</button>`;
+      fab = `<button class="fab" data-act="addType" data-d="${d.id}">${ic('plus')}Type</button>`;
     } else if (!yId && get('types', iId) && !get('types', iId).intentionId) {
       const d = domOf(dId), y = get('types', iId); if (!d) return vBank('techniques', []);
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<span>${esc(y.name)}</span></div>`;
@@ -1154,14 +1154,13 @@ function vBank(tab, path) {
         return parts.length ? `<a class="row" href="${famHref(d.id, y.id, nm)}">${f ? thumbHtml(f) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(nm)}</span><span class="t2">${esc(parts.join(' · '))}</span></span><span class="chev">${ic('chev', 20)}</span></a>`
           : `<a class="row" href="${famHref(d.id, y.id, nm)}"><span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(nm)}</span><span class="t2">Vide</span></span></a>`; }).join('')}</div>` : `<div class="empty">Aucune technique</div>`;
       fab = `<button class="fab" data-act="addFam" data-d="${d.id}" data-y="${y.id}">${ic('plus')}Technique</button>`;
-      fab = `<button class="fab" data-act="addIntention" aria-label="Ajouter une intention">${ic('plus')}</button>`;
     } else if (!yId) {
       const d = domOf(dId), i = get('intentions', iId); if (!d || !i) return vBank('techniques', []);
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<a href="#/banque/techniques/${d.id}">${esc(d.name)}</a>${ic('chev', 16)}<span>${esc(i.name)}</span></div>`;
       const ty = typesFor(d.id, i.id);
       h += ty.length ? `<div class="list" data-sort="types">${ty.map(y => { const n = D.techniques.filter(t => hasVids(t) && t.typeId === y.id && t.intentionId === i.id).length;
         return swRow('type', y.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(y.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}/${y.id}`, sort: true }); }).join('')}</div>` : `<div class="empty">Aucun type</div>`;
-      fab = `<button class="fab" data-act="addType" data-d="${d.id}" data-i="${i.id}" aria-label="Ajouter un type">${ic('plus')}</button>`;
+      fab = `<button class="fab" data-act="addType" data-d="${d.id}" data-i="${i.id}">${ic('plus')}Type</button>`;
     } else {
       const swap = !!get('types', iId) && !get('intentions', iId);
       const d = domOf(dId), i = get('intentions', swap ? yId : iId), y = get('types', swap ? iId : yId); if (!d || !i || !y) return vBank('techniques', []);
@@ -1837,10 +1836,10 @@ const ACT = {
   libreReopen(el) { const s = D.libres.find(x => x.id === el.dataset.id); if (!s) return; S.libre = { catId: s.catId, armes: s.armes || '', techId: s.techId, variantId: s.variantId, exIds: (s.exIds || []).slice(), warmupId: s.warmupId, themeId: s.themeId }; LS.set('libre', S.libre); location.hash = '#/libre'; },
   // Banque
   addDomain() { prompt2('Nouveau domaine', '', v => { if (D.domains.some(d => norm(d.name) === norm(v))) { toast('Ce domaine existe déjà'); return; } D.domains.push({ id: uid(), name: v, order: D.domains.length }); save(); }); },
-  addIntention() { const dId = route()[2]; prompt2('Nouvelle intention', '', v => { if (intentionsFor(dId).some(i => norm(i.name) === norm(v))) { toast('Cette intention existe déjà'); return; } D.intentions.push({ id: uid(), name: v, order: D.intentions.length, domainIds: dId ? [dId] : [] }); save(); }); },
+  addIntention() { const dId = route()[2]; prompt2('Nouvelle intention dans ' + ((domOf(dId) || {}).name || ''), '', v => { if (intentionsFor(dId).some(i => norm(i.name) === norm(v))) { toast('Cette intention existe déjà'); return; } D.intentions.push({ id: uid(), name: v, order: D.intentions.length, domainIds: dId ? [dId] : [] }); save(); }); },
   idTog(el) { const m = SHEET.idm; const id = el.dataset.id; if (m.sel.has(id)) m.sel.delete(id); else m.sel.add(id); $('#idList').innerHTML = m.draw(); },
   idOk() { const m = SHEET.idm; if (!m.sel.size) { toast('Choisis au moins un domaine'); return; } m.it.domainIds = m.sel.size === D.domains.length ? [] : [...m.sel]; closeSheet(); save(); toast('Domaines enregistrés'); },
-  addType(el) { const it = get('intentions', el.dataset.i); prompt2('Nouveau type', '', v => { if (D.types.some(y => y.domainId === el.dataset.d && norm(y.name) === norm(v))) { toast('Ce type existe déjà'); return; } const y = { id: uid(), domainId: el.dataset.d, name: v, order: typesFor(el.dataset.d, el.dataset.i).length }; if (it && it.own) y.intentionId = it.id; D.types.push(y); if (!y.intentionId) { D.catalog = D.catalog || {}; D.catalog[y.id] = []; } save(); }); },
+  addType(el) { const it = get('intentions', el.dataset.i); prompt2('Nouveau type dans ' + ((domOf(el.dataset.d) || {}).name || ''), '', v => { if (D.types.some(y => y.domainId === el.dataset.d && norm(y.name) === norm(v))) { toast('Ce type existe déjà'); return; } const y = { id: uid(), domainId: el.dataset.d, name: v, order: typesFor(el.dataset.d, el.dataset.i).length }; if (it && it.own) y.intentionId = it.id; D.types.push(y); if (!y.intentionId) { D.catalog = D.catalog || {}; D.catalog[y.id] = []; } save(); }); },
   addTech(el) { const { d, i, y } = el.dataset; prompt2('Nouvelle technique', '', v => { const t = { id: uid(), name: v, domainId: d, intentionId: i, typeId: y, armes: '', order: D.techniques.length }; D.techniques.push(t); save(true); location.hash = '#/tech/' + t.id; }, { placeholder: 'Anaconda choke' }); },
   setArmes(el) { const t = get('techniques', el.dataset.id); t.armes = t.armes === el.dataset.v ? '' : el.dataset.v; haptic(); save(); },
   addVariant(el) { variantForm(el.dataset.id); },
@@ -1856,13 +1855,13 @@ const ACT = {
       if (into) { D.variants.forEach(v => { if (v.techId === t.id) v.techId = into.id; }); D.links.forEach(l => { if (l.a === t.id) l.a = into.id; if (l.b === t.id) l.b = into.id; }); D.exercises.forEach(e => e.techIds = (e.techIds || []).map(x => x === t.id ? into.id : x)); D.techniques = D.techniques.filter(x => x !== t); }
       else Object.assign(t, { domainId: st.d, typeId: st.y }); });
     closeSheet(); save(true); location.hash = famHref(st.d, st.y, m.name); toast('Technique déplacée'); },
-  addFam(el) { const { d, y } = el.dataset; prompt2('Nouvelle technique', '', v => { ensureTech(d, y, actionIntents(d)[0].id, v); save(true); location.hash = famHref(d, y, v); }); },
+  addFam(el) { const { d, y } = el.dataset; prompt2('Nouvelle technique dans ' + ((get('types', y) || {}).name || ''), '', v => { if (famNames(d, y).some(x => norm(x) === norm(v))) { location.hash = famHref(d, y, famNames(d, y).find(x => norm(x) === norm(v))); return; } ensureTech(d, y, actionIntents(d)[0].id, v); save(true); location.hash = famHref(d, y, v); }); },
   itemMenu(el) { const r = el.closest('[data-lp]'); if (r) { const [k, id] = r.dataset.lp.split(':'); lpMenu(k, id); } },
   cnMenu(el) { const { d, y, n } = el.dataset;
     menu(n, [{ label: 'Ouvrir', icon: 'open', fn: () => { location.hash = famHref(d, y, n); } },
       { label: 'Renommer', icon: 'note', fn: () => prompt2('Renommer', n, v => famRename(d, y, n, v)) },
       { label: 'Supprimer', icon: 'close', red: true, fn: () => famDelete(d, y, n) }]); },
-  cnAdd(el) { const { d, y } = el.dataset; prompt2('Nouvelle technique', '', v => { D.catalog[y] = D.catalog[y] || []; if (!famNames(d, y).some(x => norm(x) === norm(v))) D.catalog[y].push(v); save(); }); },
+  cnAdd(el) { const { d, y } = el.dataset; prompt2('Nouvelle technique dans ' + ((get('types', y) || {}).name || ''), '', v => { D.catalog[y] = D.catalog[y] || []; if (!famNames(d, y).some(x => norm(x) === norm(v))) D.catalog[y].push(v); save(); }); },
   famOpen(el) { const { d, y, i, n } = el.dataset; const t = ensureTech(d, y, i, n); save(true); location.hash = '#/tech/' + t.id; },
   famAdd(el) { const { d, y, i, n } = el.dataset; const t = ensureTech(d, y, i, n); save(true); variantForm(t.id); },
   openVariant(el) { const v = get('variants', el.dataset.id); if (!v) return; if (v.fileId) playSheet(v.fileId, vLabel(v), 'variant', v.id); else variantForm(v.techId, v); },
