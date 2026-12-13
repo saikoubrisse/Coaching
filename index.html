@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.9';
+const APP_V = '2026-12-13.10';
 
 /* ================= Icônes ================= */
 const P = {
@@ -505,6 +505,8 @@ const get = (coll, id) => D[coll].find(x => x.id === id);
 const L = k => D.settings.labels[k] || ({ reglages: 'Réglages' })[k] || k;
 const domOf = id => get('domains', id);
 const catOf = id => get('cats', id);
+// Nom affiché d'une vidéo de technique : son titre s'il en a un, sinon sa position, sinon « Vidéo ».
+const vLabel = v => (v && (v.name || posText(v))) || 'Vidéo';
 const techVariants = tid => D.variants.filter(v => v.techId === tid || (v.alsoTechIds || []).includes(tid)).sort(byOrder);
 const ownVariants = tid => D.variants.filter(v => v.techId === tid).sort(byOrder);
 const typesFor = (dId, iId) => { const it = get('intentions', iId); return D.types.filter(y => y.domainId === dId && (it && it.own ? y.intentionId === it.id : !y.intentionId)).sort(byOrder); };
@@ -695,7 +697,7 @@ async function api(action, payload, timeout = 30000) {
 function wantedPath(fileId) {
   const v = D.variants.find(x => x.fileId === fileId);
   if (v) { const t = get('techniques', v.techId); if (!t) return null; const d = domOf(t.domainId), i = get('intentions', t.intentionId), y = get('types', t.typeId);
-    return { path: (i && i.own ? [d && d.name, i && i.name, y && y.name, t.name] : [d && d.name, y && y.name, i && i.name, t.name]).map(x => x || 'Sans nom'), name: t.name + ' – ' + v.name }; }
+    return { path: (i && i.own ? [d && d.name, i && i.name, y && y.name, t.name] : [d && d.name, y && y.name, i && i.name, t.name]).map(x => x || 'Sans nom'), name: t.name + (v.name ? ' – ' + v.name : (posText(v) ? ' – ' + posText(v) : '')) }; }
   const e = D.exercises.find(x => x.fileId === fileId);
   if (e) { const d = domOf(e.domainId); return { path: [d ? d.name : 'Exercices', 'Exercices'], name: e.name }; }
   if (D.parked[fileId]) return { path: [INBOX], name: null };
@@ -959,7 +961,7 @@ function vWeek() {
       h += `<div class="today">
         <div style="display:flex;align-items:center;gap:12px"><span class="badge">${DAYS3[w.dow]} · Aujourd’hui</span><span style="flex:1"></span>${t ? `<span class="small mu">Semaine ${wn}</span>` : ''}</div>
         <div style="display:flex;flex-direction:column;gap:2px"><span class="small mu">${esc(c.name)}</span><span style="font-size:22px;font-weight:500;line-height:1.25">${t ? esc(t.name) : 'Aucune technique en cours'}</span></div>
-        ${t ? `<div class="kv"><span class="k">Variante</span><span>${v ? esc(v.name) : '<span class="mu">À choisir</span>'}</span></div>
+        ${t ? `<div class="kv"><span class="k">Vidéo</span><span>${v ? esc(vLabel(v)) : '<span class="mu">À choisir</span>'}</span></div>
         <div class="kv"><span class="k">${esc(L('echauffements').replace(/s$/, ''))}</span><span>${wu ? esc(wu.name || wu.text) : '<span class="mu">Aucun</span>'}</span></div>
         <div class="kv"><span class="k">${esc(L('exercices'))}</span><span>${exs.length ? esc(exs.map(e => e.name).join(' · ')) : '<span class="mu">À choisir</span>'}</span></div>
         <div class="kv"><span class="k">Thème</span><span>${th ? esc(th.name || th.text) : '<span class="mu">Aucun</span>'}</span></div>` : ''}
@@ -1003,10 +1005,10 @@ function sessionBody(o) {
   if (links.length) h += `<div class="carousel" style="padding-top:8px">${links.map(x => { const f = firstFile(x.t.id); return `<a class="mini" href="#/tech/${x.t.id}"><span class="im">${f ? `<img src="${thumbUrl(f)}" alt="" loading="lazy" onerror="this.remove()">${PLAY(24)}` : ic('link', 24)}</span><span class="k">${esc(x.label)}</span><span class="n">${esc(x.t.name)}</span></a>`; }).join('')}</div>`;
   // Variantes
   const vars = techVariants(t.id); const vw = mode === 'semaine' ? variantWeeks(catId, t.id) : {};
-  h += `<div class="sec"><h3>Variantes</h3><span class="small mu">${vars.length}</span></div>`;
+  h += `<div class="sec"><h3>Vidéos</h3><span class="small mu">${vars.length}</span></div>`;
   h += vars.length ? `<div class="list">${vars.map(v => { const on = p.variantId === v.id; const ws = (vw[v.id] || []).sort((a, b) => a - b);
     return `<button class="pick" data-act="pickVar" data-id="${v.id}"><span class="radio ${on ? 'on' : ''}"></span>${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span style="flex:1;min-width:0;font-size:16px;line-height:1.35">${esc(v.name)}</span>${ws.map(n => `<span class="badge ${on && n === wn ? '' : 'soft'}">S${n}</span>`).join('')}</button>`; }).join('')}</div>`
-    : `<div class="pad small mu" style="padding-bottom:8px">Aucune variante</div>`;
+    : `<div class="pad small mu" style="padding-bottom:8px">Aucune vidéo</div>`;
   // Exercices
   const exs = techExercises(t.id);
   h += `<div class="sec"><h3>${esc(L('exercices'))}</h3><span class="small mu">${exs.length}</span></div>`;
@@ -1053,7 +1055,7 @@ function vLibreSaved(id) {
   h += `<div class="pad"><div class="small mu">${esc(fmtDay(parseIso(s.date)))}${catOf(s.catId) ? ' · ' + esc(catOf(s.catId).name) : ''}</div></div><div class="list" style="padding-top:12px">`;
   const kv = (k, val, href) => `<${href ? `a href="${href}"` : 'div'} class="row"><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(k)}</span><span class="t1">${val}</span></span>${href ? `<span class="chev">${ic('chev', 20)}</span>` : ''}</${href ? 'a' : 'div'}>`;
   h += kv('Technique', t ? esc(t.name) : '—', t ? '#/tech/' + t.id : '');
-  h += kv('Variante', v ? esc(v.name) : '—');
+  h += kv('Vidéo', v ? esc(vLabel(v)) : '—');
   h += kv(L('echauffements').replace(/s$/, ''), wu ? esc(wu.name || wu.text) : '—');
   h += kv(L('exercices'), exs.length ? esc(exs.map(e => e.name).join(' · ')) : '—');
   h += kv('Thème', th ? esc(th.name || th.text) : '—');
@@ -1157,7 +1159,7 @@ function vBank(tab, path) {
       const ts = D.techniques.filter(t => t.typeId === y.id && t.intentionId === i.id && t.domainId === d.id).sort(byOrder);
       const emptyNames = i.own ? [] : famNames(d.id, y.id).filter(nm => !ts.some(t => norm(t.name) === norm(nm)));
       h += ts.length || emptyNames.length ? `<div class="list" data-sort="techniques">${ts.map(t => { const nv = techVariants(t.id).length; const f = firstFile(t.id);
-        return swRow('tech', t.id, `${f ? thumbHtml(f) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${nv} variante${nv > 1 ? 's' : ''}</span></span>`, { href: '#/tech/' + t.id, sort: true }); }).join('')}${emptyNames.map(nm => `<button class="row" data-act="famOpen" data-d="${d.id}" data-y="${y.id}" data-i="${i.id}" data-n="${esc(nm)}"><span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(nm)}</span><span class="t2">Vide</span></span></button>`).join('')}</div>` : `<div class="empty">Aucune technique</div>`;
+        return swRow('tech', t.id, `${f ? thumbHtml(f) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${nv ? nv + ' vidéo' + (nv > 1 ? 's' : '') : 'Aucune vidéo'}</span></span>`, { href: '#/tech/' + t.id, sort: true }); }).join('')}${emptyNames.map(nm => `<button class="row" data-act="famOpen" data-d="${d.id}" data-y="${y.id}" data-i="${i.id}" data-n="${esc(nm)}"><span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(nm)}</span><span class="t2">Vide</span></span></button>`).join('')}</div>` : `<div class="empty">Aucune technique</div>`;
       fab = `<button class="fab" data-act="addTech" data-d="${d.id}" data-i="${i.id}" data-y="${y.id}">${ic('plus')}Technique</button>`;
     }
   } else if (tab === 'exercices') {
@@ -1199,14 +1201,14 @@ function vPosition(pid) {
   const p = posOf(pid); if (!p) return bar('Position', true) + '<div class="empty">Position introuvable</div>';
   const vs = D.variants.filter(v => v.positionId === p.id && get('techniques', v.techId));
   let h = bar(p.name, true);
-  const sides = (p.sides || []).map(x => [x.id, x.name]).concat([['', (p.sides || []).length ? 'Sans côté' : 'Variantes']]);
+  const sides = (p.sides || []).map(x => [x.id, x.name]).concat([['', (p.sides || []).length ? 'Sans côté' : 'Vidéos']]);
   sides.forEach(([sd, lab]) => {
     const L0 = vs.filter(v => (v.side || '') === sd); if (!L0.length) return;
     const byTech = {}; L0.forEach(v => { (byTech[v.techId] = byTech[v.techId] || []).push(v); });
     h += `<div class="sec"><h3>${lab}</h3><span class="small mu">${L0.length}</span></div><div class="list">${Object.keys(byTech).map(tid => get('techniques', tid)).sort(byName).map(t => { const n = byTech[t.id].length;
-      return `<a class="row" href="#/tech/${t.id}">${thumbHtml(byTech[t.id][0].fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc((get('intentions', t.intentionId) || {}).name || '')} · ${n} variante${n > 1 ? 's' : ''}</span></span><span class="chev">${ic('chev', 20)}</span></a>`; }).join('')}</div>`;
+      return `<a class="row" href="#/tech/${t.id}">${thumbHtml(byTech[t.id][0].fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc((get('intentions', t.intentionId) || {}).name || '')} · ${n} vidéo${n > 1 ? 's' : ''}</span></span><span class="chev">${ic('chev', 20)}</span></a>`; }).join('')}</div>`;
   });
-  if (!vs.length) h += `<div class="empty">Aucune variante dans cette position</div>`;
+  if (!vs.length) h += `<div class="empty">Aucune vidéo dans cette position</div>`;
   h += `<div class="pad" style="padding-top:16px"><button class="btn ghost" data-act="editPosition" data-id="${p.id}">${ic('settings', 18)}Modifier la position et ses côtés</button></div>`;
   return `<main>${h}</main>${nav('banque')}`;
 }
@@ -1236,8 +1238,8 @@ function vFamily(dId, yId, name) {
   actionIntents(dId).forEach(i => {
     const t = ts.find(x => x.intentionId === i.id); const vs = t ? techVariants(t.id) : [];
     h += `<div class="sec"><h3>${t ? `<a href="#/tech/${t.id}" style="color:inherit">${esc(i.name)}</a>` : esc(i.name)}</h3><button class="lk" data-act="famAdd" data-d="${dId}" data-y="${yId}" data-i="${i.id}" data-n="${esc(name)}">Ajouter</button></div>`;
-    h += vs.length ? `<div class="list">${vs.map(v => swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(v.name)}</span>${posText(v) ? `<span class="t2">${esc(posText(v))}</span>` : ''}</span>`, { act: 'openVariant' })).join('')}</div>`
-      : `<div class="pad mu small" style="padding:4px 20px 8px">Aucune variante</div>`;
+    h += vs.length ? `<div class="list">${vs.map(v => swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(vLabel(v))}</span>${v.name && posText(v) ? `<span class="t2">${esc(posText(v))}</span>` : ''}</span>`, { act: 'openVariant' })).join('')}</div>`
+      : `<div class="pad mu small" style="padding:4px 20px 8px">Aucune vidéo</div>`;
   });
   const exs = [...new Set(ts.flatMap(t => techExercises(t.id)))];
   h += `<div class="sec"><h3>Exercices</h3><span class="small mu">${exs.length || ''}</span></div>`;
@@ -1250,24 +1252,24 @@ function vFamily(dId, yId, name) {
 }
 function vTech(id) {
   const t = get('techniques', id); if (!t) return bar('Technique', true) + '<div class="empty">Technique introuvable</div>';
-  const vars = techVariants(t.id); const vf = vars.find(v => v.fileId);
-  let h = heroHtml(vf && vf.fileId, null, 'techMenu');
+  const vars = techVariants(t.id);
+  let h = heroHtml(null, null, 'techMenu');
   const ti = get('intentions', t.intentionId);
   const g = gaps(t);
   h += `<div style="padding:16px 20px 4px;display:flex;flex-direction:column;gap:6px"><span class="small" style="color:var(--ac);font-weight:500">${esc(techPath(t))}</span><h1 class="h1" style="font-size:26px;font-weight:500" data-lp="tech:${t.id}">${esc(t.name)}</h1>${g.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px">${g.map(x => `<span class="badge warn">${x}</span>`).join('')}</div>` : ''}</div>`;
+  if (ti && !ti.own) h += `<div class="list"><a class="row" href="${famHref(t.domainId, t.typeId, t.name)}"><span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t1">Tout sur ${esc(t.name)}</span><span class="t2">${esc(actionIntents(t.domainId).map(i => i.name).join(', '))}, exercices, liens</span></span><span class="chev">${ic('chev', 20)}</span></a></div>`;
   const d = domOf(t.domainId);
   if (d && (d.id === 'd-str' || d.id === 'd-sho' || t.armes)) {
     h += `<div class="sec"><h3>Armes</h3>${t.armes ? `<span class="small mu">${esc(disciplinesOf(t))}</span>` : ''}</div><div class="chips scroll">${ARMES.map(([k, n]) => `<button class="chip ${t.armes === k ? 'on' : ''}" data-act="setArmes" data-id="${t.id}" data-v="${k}">${n}</button>`).join('')}</div>`;
   }
-  h += `<div class="sec"><h3>Variantes</h3><button class="lk" data-act="addVariant" data-id="${t.id}">Ajouter</button></div>`;
+  h += `<div class="sec"><h3>Vidéos</h3><button class="lk" data-act="addVariant" data-id="${t.id}">Ajouter</button></div>`;
   h += vars.length ? `<div class="list" data-sort="variants">${vars.map(v => { const home = v.techId !== t.id ? get('techniques', v.techId) : null; const sub = [posText(v), home ? 'Rangée dans ' + techPath(home) + ' › ' + home.name : '', v.notes].filter(Boolean).join(' · ');
-    return swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(v.name)}</span>${sub ? `<span class="t2">${esc(sub)}</span>` : ''}</span>`, { act: 'openVariant', sort: !home }); }).join('')}</div>` : `<div class="pad small mu">Aucune variante</div>`;
+    return swRow('variant', v.id, `${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(vLabel(v))}</span>${sub && sub !== vLabel(v) ? `<span class="t2">${esc(sub)}</span>` : ''}</span>`, { act: 'openVariant', sort: !home }); }).join('')}</div>` : `<div class="pad small mu">Aucune vidéo</div>`;
   const links = techLinks(t.id);
   h += `<div class="sec"><h3>Techniques liées</h3><button class="lk" data-act="addLink" data-id="${t.id}">Ajouter</button></div>`;
   h += links.length ? `<div class="list">${links.map(x => swRow('link', x.l.id, `<span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(x.label)}</span><span class="t1">${esc(x.t.name)}</span></span><span class="chev">${ic('chev', 20)}</span>`, { href: '#/tech/' + x.t.id })).join('')}</div>` : `<div class="pad small mu">Aucune technique liée</div>`;
-  if (ti && !ti.own) h += `<div class="list"><a class="row" href="${famHref(t.domainId, t.typeId, t.name)}"><span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t1">Tout sur ${esc(t.name)}</span><span class="t2">${esc(actionIntents(t.domainId).map(i => i.name).join(', '))}, exercices, liens</span></span><span class="chev">${ic('chev', 20)}</span></a></div>`;
   const fam = family(t);
-  if (fam.length) h += `<div class="sec"><h3>Famille ${esc(t.name)}</h3><span class="small mu">${fam.length}</span></div><div class="list">${fam.map(f => `<a class="row" href="#/tech/${f.id}"><span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(techPath(f))}</span><span class="t2">${techVariants(f.id).length} variante(s)</span></span><span class="chev">${ic('chev', 20)}</span></a>`).join('')}</div>`;
+  if (fam.length) h += `<div class="sec"><h3>Famille ${esc(t.name)}</h3><span class="small mu">${fam.length}</span></div><div class="list">${fam.map(f => `<a class="row" href="#/tech/${f.id}"><span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(techPath(f))}</span><span class="t2">${techVariants(f.id).length} vidéo(s)</span></span><span class="chev">${ic('chev', 20)}</span></a>`).join('')}</div>`;
   const exs = techExercises(t.id);
   h += `<div class="sec"><h3>${esc(L('exercices'))}</h3><button class="lk" data-act="addEx" data-tech="${t.id}">Ajouter</button></div>`;
   h += exs.length ? `<div class="list">${exs.map(e => swRow('ex', e.id, `${e.fileId ? thumbHtml(e.fileId) : `<span class="ico">${ic('target', 20)}</span>`}<span class="tt"><span class="t1">${esc(e.name)}</span>${e.text ? `<span class="t2">${esc(e.text)}</span>` : ''}</span>`, { act: 'edit-ex' })).join('')}</div>` : `<div class="pad small mu">Aucun exercice</div>`;
@@ -1322,7 +1324,7 @@ function searchResults(n) {
   const T = D.techniques.filter(t => m(t.name) || m(techPath(t))).sort(byName).slice(0, 40);
   h += sec(esc(L('techniques')), T.map(t => `<a class="row" href="#/tech/${t.id}">${firstFile(t.id) ? thumbHtml(firstFile(t.id)) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc(techPath(t))}</span></span></a>`));
   const V = D.variants.filter(v => m(v.name) || m(v.notes)).slice(0, 40);
-  h += sec('Variantes', V.map(v => { const t = get('techniques', v.techId); return `<a class="row" href="#/tech/${v.techId}">${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(v.name)}</span><span class="t2">${esc(t ? t.name : '')}</span></span></a>`; }));
+  h += sec('Vidéos', V.map(v => { const t = get('techniques', v.techId); return `<a class="row" href="#/tech/${v.techId}">${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(v.name)}</span><span class="t2">${esc(t ? t.name : '')}</span></span></a>`; }));
   const E = D.exercises.filter(e => m(e.name) || m(e.text)).slice(0, 40);
   h += sec(esc(L('exercices')), E.map(e => `<button class="row" data-act="edit-ex" data-id="${e.id}"><span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(e.name)}</span>${e.text ? `<span class="t2">${esc(e.text)}</span>` : ''}</span></button>`));
   const W = D.warmups.filter(e => m(e.name) || m(e.text)).slice(0, 40);
@@ -1489,7 +1491,7 @@ function variantForm(techId, e, F) {
     F.commit = () => { const name = F.v.name.trim(); if (!name) return false; Object.assign(F.item, { name, notes: F.v.notes.trim(), fileId: F.v.fileId, positionId: F.v.p, side: F.v.s, alsoTechIds: F.v.also.filter(x => x !== F.item.techId) }); return true; };
   }
   const v = F.v;
-  openSheet({ title: F.isNew ? 'Nouvelle variante' : 'Variante', form: F, rebuild: () => variantForm(null, null, F),
+  openSheet({ title: F.isNew ? 'Nouvelle vidéo' : 'Vidéo', form: F, rebuild: () => variantForm(null, null, F),
     body: `<div class="field"><label for="fName">Nom</label><input id="fName" value="${esc(v.name)}" ${F.isNew && !v.name ? 'autofocus' : ''}></div>
     <div class="field"><label>Vidéo</label>${v.fileId ? vidBox(v.fileId) + `<div style="display:flex;gap:8px"><button class="btn ghost" data-act="fFile" style="height:40px">Changer</button><button class="btn ghost" data-act="fNoFile" style="height:40px">Retirer</button></div>` : `<button class="btn ghost" data-act="fFile" style="align-self:flex-start;height:40px">${ic('video', 18)}Choisir une vidéo</button>`}</div>
     ${(() => { const t = get('techniques', F.item.techId); return t ? posFields(t.domainId, v.p, v.s, 'data-fv') : ''; })()}
@@ -1545,7 +1547,7 @@ function classifyForm(fileId, st) {
     const g = AUTO.guess(srcOf(f)); const r = resolveGuess(g);
     const d0 = D.domains.slice().sort(byOrder)[0];
     st = { kind: g.kind === 'ex' ? 'ex' : 'variant', d: r.d || d0.id, i: r.i || D.intentions.slice().sort(byOrder)[0].id, y: r.y, t: r.t, newT: r.newT, p: r.p, s: r.s,
-      vName: g.variant || AUTO.base(f.name), techIds: [] };
+      vName: g.variant || (g.kind === 'ex' ? AUTO.base(f.name) : ''), techIds: [] };
     if (g.kind === 'ex' && g.related) { const t = D.techniques.find(x => norm(x.name) === norm(g.related)); if (t) st.techIds = [t.id]; }
   }
   const draw = () => {
@@ -1571,7 +1573,7 @@ function classifyForm(fileId, st) {
       ${yo && yo.intentionId ? '' : `<div class="field"><label for="cfI">Intention</label><select id="cfI" data-cf="i">${ints.map(i => `<option value="${i.id}" ${st.i === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div>`}
       <div class="field"><label for="cfT">Technique</label><select id="cfT" data-cf="t">${opts.map(o => `<option value="${esc(o.v)}" ${st.t === o.v ? 'selected' : ''}>${esc(o.n)}</option>`).join('')}<option value="new" ${st.t === 'new' ? 'selected' : ''}>Nouvelle technique…</option></select></div>
       ${st.t === 'new' ? `<div class="field"><label for="cfNT">Nom de la nouvelle technique</label><input id="cfNT" data-cfi="newT" value="${esc(st.newT)}" autocapitalize="sentences"></div>` : ''}
-      <div class="field"><label for="cfV">Nom de la variante</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
+      <div class="field"><label for="cfV">Titre (facultatif)</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
       ${posFields(st.d, st.p, st.s, 'data-cf')}`;
     } else {
       h += `<div class="field"><label for="cfV">Nom de l’exercice</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
@@ -1620,7 +1622,7 @@ function addVariantTo(st, name, fileId) {
     const ex = D.techniques.find(x => x.domainId === st.d && x.intentionId === st.i && x.typeId === st.y && norm(x.name) === norm(tn));
     if (ex) tid = ex.id; else { const t = { id: uid(), name: tn, domainId: st.d, intentionId: st.i, typeId: st.y, armes: '', order: D.techniques.length }; D.techniques.push(t); tid = t.id; }
   }
-  let nm = name; const taken = new Set(ownVariants(tid).map(v => norm(v.name))); let k = 2; while (taken.has(norm(nm))) nm = name + ' ' + (k++);
+  let nm = name; const taken = new Set(ownVariants(tid).map(v => norm(v.name))); let k = 2; while (nm && taken.has(norm(nm))) nm = name + ' ' + (k++);
   const v = { id: uid(), techId: tid, name: nm, notes: '', fileId, order: ownVariants(tid).length, positionId: st.p || '', side: st.s || '', alsoTechIds: [], at: Date.now() };
   D.variants.push(v); return v;
 }
@@ -1735,7 +1737,7 @@ const ACT = {
     let prop = proposeTech(catId, null, ex, true);
     const show = () => {
       const c = catOf(catId);
-      const body = prop ? `<div class="idea" style="margin:0 16px 8px;flex-direction:column;gap:6px"><span class="small" style="color:var(--ac);font-weight:500">${esc(techPath(prop))}</span><span style="font-size:22px;font-weight:500">${esc(prop.name)}</span><span class="small mu">${techVariants(prop.id).length} variante(s) · ${lastUsed(prop.id) ? 'vue la semaine du ' + esc(fmtShort(parseIso(lastUsed(prop.id)))) : 'jamais travaillée'}</span></div>`
+      const body = prop ? `<div class="idea" style="margin:0 16px 8px;flex-direction:column;gap:6px"><span class="small" style="color:var(--ac);font-weight:500">${esc(techPath(prop))}</span><span style="font-size:22px;font-weight:500">${esc(prop.name)}</span><span class="small mu">${techVariants(prop.id).length} vidéo(s) · ${lastUsed(prop.id) ? 'vue la semaine du ' + esc(fmtShort(parseIso(lastUsed(prop.id)))) : 'jamais travaillée'}</span></div>`
         : `<div class="empty">Aucune technique dans ${esc(c ? (domOf(c.domainId) || {}).name || c.name : 'la banque')}</div>`;
       openSheet({ title: 'Nouvelle technique', body: body + `<div class="list"><button class="row" data-act="ntOther"><span style="color:var(--mu)">${ic('refresh', 22)}</span><span class="tt"><span class="t1">Autre idée</span></span></button><button class="row" data-act="ntPick"><span style="color:var(--mu)">${ic('search', 22)}</span><span class="tt"><span class="t1">Choisir dans la banque</span></span></button></div>`,
         foot: prop ? `<button class="btn" data-act="ntOk">Travailler cette technique</button>` : '', nt: { catId, get prop() { return prop; }, other() { const n = proposeTech(catId, null, ex.concat(prop ? [prop.id] : []), true) || prop; prop = n; show(); }, pick() { pickTech('Choisir une technique', t => { prop = t; show(); }, { domainId: c && c.domainId }); } } });
@@ -1775,7 +1777,7 @@ const ACT = {
   addVariant(el) { variantForm(el.dataset.id); },
   famOpen(el) { const { d, y, i, n } = el.dataset; const t = ensureTech(d, y, i, n); save(true); location.hash = '#/tech/' + t.id; },
   famAdd(el) { const { d, y, i, n } = el.dataset; const t = ensureTech(d, y, i, n); save(true); variantForm(t.id); },
-  openVariant(el) { const v = get('variants', el.dataset.id); if (!v) return; if (v.fileId) playSheet(v.fileId, v.name, 'variant', v.id); else variantForm(v.techId, v); },
+  openVariant(el) { const v = get('variants', el.dataset.id); if (!v) return; if (v.fileId) playSheet(v.fileId, vLabel(v), 'variant', v.id); else variantForm(v.techId, v); },
   psMore(el) { const k = el.dataset.k, id = el.dataset.id; closeSheet(); setTimeout(() => lpMenu(k, id), 200); },
   psEdit(el) { const k = el.dataset.k, id = el.dataset.id; closeSheet(); setTimeout(() => { if (k === 'variant') { const v = get('variants', id); if (v) variantForm(v.techId, v); } else { const e = get('exercises', id); if (e) exerciseForm(e); } }, 200); },
   openRecent(el) { const [k, id] = el.dataset.id.split(':'); const it = get(KIND[k].coll, id); if (!it) return; if (it.fileId) playSheet(it.fileId, it.name, k, id); else if (k === 'variant') variantForm(it.techId, it); else exerciseForm(it); },
@@ -1806,7 +1808,7 @@ const ACT = {
   cfBack() { const cf = SHEET && SHEET.cf; const sf = document.querySelector('.sheet.show .sf'); if (cf && sf && cf.foot0) { sf.innerHTML = cf.foot0; sf.style.flexWrap = ''; } },
   cfSure() { const cf = SHEET && SHEET.cf; if (!cf) return; cf.sure = true; ACT.cfOk(); },
   cfOk() {
-    const cf = SHEET.cf; readCf(); const st = cf.st; const name = (st.vName || '').trim(); if (!name) { $('#cfV').focus(); return; }
+    const cf = SHEET.cf; readCf(); const st = cf.st; const name = (st.vName || '').trim(); if (!name && st.kind !== 'variant') { $('#cfV').focus(); return; }
     if (st.kind === 'variant') {
       if (!st.y) { toast('Ajoute d’abord un type dans ce domaine'); return; }
       if (st.t === 'new' && !(st.newT || '').trim()) { $('#cfNT').focus(); return; }
@@ -1840,7 +1842,7 @@ function cfConfirm(cf, name) {
     const tn = st.t === 'new' ? (st.newT || '').trim() : st.t && st.t.startsWith('k:') ? st.t.slice(2) : (get('techniques', st.t) || {}).name;
     const isNew = st.t === 'new' || (st.t || '').startsWith('k:') ? !D.techniques.some(x => x.domainId === st.d && x.intentionId === st.i && x.typeId === st.y && norm(x.name) === norm(tn)) : false;
     const pos = st.p ? get('positions', st.p) : null;
-    lines = [(i && i.own ? [d && d.name, i && i.name, y && y.name] : [d && d.name, y && y.name, i && i.name]).filter(Boolean).join(' › '), (tn || '') + (isNew ? ' (nouvelle technique)' : ''), 'Variante : ' + name, pos ? 'Position : ' + pos.name + (st.s ? ' · ' + sideName(pos, st.s) : '') : ''];
+    lines = [(i && i.own ? [d && d.name, i && i.name, y && y.name] : [d && d.name, y && y.name, i && i.name]).filter(Boolean).join(' › '), (tn || '') + (isNew ? ' (nouvelle technique)' : ''), name ? 'Titre : ' + name : '', pos ? 'Position : ' + pos.name + (st.s ? ' · ' + sideName(pos, st.s) : '') : ''];
   } else { const d = domOf(st.d); lines = [(d ? d.name : '') + ' › Exercices', name]; }
   cf.foot0 = sf.innerHTML;
   sf.innerHTML = `<div style="flex-basis:100%;padding:0 4px 8px;line-height:1.5"><div class="small mu" style="margin-bottom:2px">Classer cette vidéo ici ?</div>${lines.filter(Boolean).map((l, k) => `<div style="${k === 1 ? 'font-weight:500;font-size:17px' : 'color:var(--mu)'}">${esc(l)}</div>`).join('')}</div><button class="btn ghost" data-act="cfBack" style="margin-right:auto">Modifier</button><button class="btn" data-act="cfSure">Confirmer</button>`;
@@ -1858,7 +1860,7 @@ function commitPlan() { if (S.ctx.mode === 'libre') { LS.set('libre', S.libre); 
 /* ---------- Supprimer / renommer / menus d'appui long ---------- */
 const KIND = {
   domain: { coll: 'domains', label: 'domaine' }, intention: { coll: 'intentions', label: 'intention' }, type: { coll: 'types', label: 'type' },
-  tech: { coll: 'techniques', label: 'technique' }, variant: { coll: 'variants', label: 'variante' }, ex: { coll: 'exercises', label: 'exercice' },
+  tech: { coll: 'techniques', label: 'technique' }, variant: { coll: 'variants', label: 'vidéo' }, ex: { coll: 'exercises', label: 'exercice' },
   warm: { coll: 'warmups', label: 'échauffement' }, theme: { coll: 'themes', label: 'thème' }, link: { coll: 'links', label: 'lien' }, libre: { coll: 'libres', label: 'séance' }, cat: { coll: 'cats', label: 'catégorie' }, position: { coll: 'positions', label: 'position' }
 };
 function blockers(kind, id) {
@@ -1866,13 +1868,13 @@ function blockers(kind, id) {
   if (kind === 'intention') { const n = D.techniques.filter(t => t.intentionId === id).length; return n ? `Cette intention contient ${n} technique(s).` : ''; }
   if (kind === 'type') { const n = D.techniques.filter(t => t.typeId === id).length; return n ? `Ce type contient ${n} technique(s).` : ''; }
   if (kind === 'cat') { return D.settings.week.some(w => w.catId === id) ? 'Cette catégorie est dans ton planning.' : ''; }
-  if (kind === 'position') { const n = D.variants.filter(v => v.positionId === id).length; return n ? `Cette position contient ${n} variante(s).` : ''; }
+  if (kind === 'position') { const n = D.variants.filter(v => v.positionId === id).length; return n ? `Cette position contient ${n} vidéo(s).` : ''; }
   return '';
 }
 function removeItem(kind, id, collName) {
   if ((kind === 'variant' || kind === 'ex') && (get(KIND[kind].coll, id) || {}).fileId) {
     const it = get(KIND[kind].coll, id); render();
-    setTimeout(() => confirm2('Supprimer « ' + it.name + ' » ?', 'La vidéo part à la corbeille du Drive. Pour la garder, choisis plutôt Remettre à classer.', 'Supprimer', () => removeWithVideo(kind, id)), 50); return;
+    setTimeout(() => confirm2('Supprimer « ' + (kind === 'variant' ? vLabel(it) : it.name) + ' » ?', 'La vidéo part à la corbeille du Drive. Pour la garder, choisis plutôt Remettre à classer.', 'Supprimer', () => removeWithVideo(kind, id)), 50); return;
   }
   const K = KIND[kind]; const coll = collName || K.coll; const b = blockers(kind, id);
   if (b) { toast(b + ' Déplace-les d’abord.'); render(); return; }
@@ -1881,7 +1883,7 @@ function removeItem(kind, id, collName) {
   if (kind === 'tech') { D.variants = D.variants.filter(v => v.techId !== id); D.links = D.links.filter(l => l.a !== id && l.b !== id); D.exercises.forEach(e => e.techIds = (e.techIds || []).filter(x => x !== id)); D.warmups.forEach(e => e.techIds = (e.techIds || []).filter(x => x !== id)); Object.keys(D.cycles).forEach(k => { if (D.cycles[k].techId === id) delete D.cycles[k]; }); }
   if (kind === 'ex') { D.themes.forEach(t => t.exIds = (t.exIds || []).filter(x => x !== id)); }
   save(); if (kind === 'tech' && route()[0] === 'tech') history.back();
-  toast(K.label.charAt(0).toUpperCase() + K.label.slice(1) + ' supprimé' + (['technique', 'variante', 'intention', 'séance', 'catégorie', 'position'].includes(K.label) ? 'e' : ''), 'Annuler', () => { D = JSON.parse(snap); save(); });
+  toast(K.label.charAt(0).toUpperCase() + K.label.slice(1) + ' supprimé' + (['technique', 'vidéo', 'intention', 'séance', 'catégorie', 'position'].includes(K.label) ? 'e' : ''), 'Annuler', () => { D = JSON.parse(snap); save(); });
 }
 // Technique créée pour rien : plus aucune variante, aucun lien, aucun exercice, jamais utilisée en séance.
 function techUnused(tid) {
@@ -1913,7 +1915,7 @@ function removeWithVideo(kind, id) {
   let gone = false; if (kind === 'variant' && techUnused(it.techId)) { D.techniques = D.techniques.filter(x => x.id !== it.techId); gone = true; }
   if (fid) D.parked[fid] = 1;
   closeSheet(); save(); if (route()[0] === 'tech' && gone) history.back();
-  toast(kind === 'variant' ? 'Variante supprimée' : 'Exercice supprimé', 'Annuler', () => { undone = true; D = JSON.parse(snap); save(); });
+  toast(kind === 'variant' ? 'Vidéo supprimée' : 'Exercice supprimé', 'Annuler', () => { undone = true; D = JSON.parse(snap); save(); });
   if (fid) setTimeout(() => { if (undone || D.variants.some(v => v.fileId === fid) || D.exercises.some(e => e.fileId === fid)) return;
     delete D.parked[fid]; delete D.hints[fid]; if (!D.trashQ.includes(fid)) D.trashQ.push(fid); S.inbox = S.inbox.filter(x => x.id !== fid); save(true); }, 5600);
 }
@@ -1941,15 +1943,15 @@ function lpMenu(kind, id) {
   if (kind === 'position') items.push({ label: 'Modifier', icon: 'settings', fn: () => posForm(get('positions', id)) });
   if (kind === 'intention') items.push({ label: 'Domaines', icon: 'folder', fn: () => intentionDomains(id) });
   if (kind === 'tech') items.push({ label: 'Déplacer', icon: 'folder', fn: () => moveTech(id) });
-  if (kind === 'variant') items.push({ label: 'Changer de technique', icon: 'folder', fn: () => pickTech('Déplacer vers', t => { const v = get('variants', id), old = v.techId; v.techId = t.id; if (old !== t.id && techUnused(old)) D.techniques = D.techniques.filter(x => x.id !== old); save(); toast('Variante déplacée dans ' + t.name); }) });
+  if (kind === 'variant') items.push({ label: 'Changer de technique', icon: 'folder', fn: () => pickTech('Déplacer vers', t => { const v = get('variants', id), old = v.techId; v.techId = t.id; if (old !== t.id && techUnused(old)) D.techniques = D.techniques.filter(x => x.id !== old); save(); toast('Vidéo déplacée dans ' + t.name); }) });
   if ((kind === 'variant' || kind === 'ex') && (get(K.coll, id) || {}).fileId) {
     items.push({ label: 'Remettre à classer', icon: 'refresh', fn: () => unclassify(kind, id) });
-    items.push({ label: 'Supprimer', icon: 'close', red: true, fn: () => confirm2('Supprimer « ' + (get(K.coll, id) || {}).name + ' » ?', 'La vidéo part à la corbeille du Drive. Pour la garder, choisis plutôt Remettre à classer.', 'Supprimer', () => removeWithVideo(kind, id)) });
-    const it = get(K.coll, id); menu(it ? it.name : null, items); return;
+    items.push({ label: 'Supprimer', icon: 'close', red: true, fn: () => confirm2('Supprimer « ' + (kind === 'variant' ? vLabel(get(K.coll, id)) : (get(K.coll, id) || {}).name) + ' » ?', 'La vidéo part à la corbeille du Drive. Pour la garder, choisis plutôt Remettre à classer.', 'Supprimer', () => removeWithVideo(kind, id)) });
+    const it = get(K.coll, id); menu(it ? (kind === 'variant' ? vLabel(it) : it.name) : null, items); return;
   }
   items.push({ label: 'Supprimer', icon: 'close', red: true, fn: () => {
     const it = get(K.coll, id); const name = it && (it.name || it.text || '');
-    if (['tech', 'domain', 'type', 'intention'].includes(kind)) confirm2('Supprimer ' + (name ? '« ' + name + ' »' : 'cet élément') + ' ?', kind === 'tech' ? 'Ses variantes et ses liens seront supprimés. Les vidéos restent dans le Drive.' : '', 'Supprimer', () => removeItem(kind, id));
+    if (['tech', 'domain', 'type', 'intention'].includes(kind)) confirm2('Supprimer ' + (name ? '« ' + name + ' »' : 'cet élément') + ' ?', kind === 'tech' ? 'Sa fiche et ses liens seront supprimés. Les vidéos restent dans le Drive.' : '', 'Supprimer', () => removeItem(kind, id));
     else removeItem(kind, id);
   } });
   const it = get(K.coll, id); menu(it ? (it.name || it.text || null) : null, items);
@@ -1994,7 +1996,7 @@ function endGesture(e, cancel) {
     const s = SW; SW = null; s.wrap.classList.remove('dragx');
     if (s.active) { LPfired = true; setTimeout(() => LPfired = false, 50);
       if (!cancel && s.dx < -s.el.offsetWidth * 0.35) { s.el.style.transform = 'translateX(-100%)'; haptic(); const [k, id] = s.el.dataset.sw.split(':'); setTimeout(() => {
-        if (['tech', 'domain', 'type', 'intention'].includes(k) && !blockers(k, id)) { const it = get(KIND[k].coll, id); confirm2('Supprimer ' + (it && it.name ? '« ' + it.name + ' »' : 'cet élément') + ' ?', k === 'tech' ? 'Ses variantes et ses liens seront supprimés. Les vidéos restent dans le Drive.' : '', 'Supprimer', () => removeItem(k, id)); s.el.style.transform = ''; }
+        if (['tech', 'domain', 'type', 'intention'].includes(k) && !blockers(k, id)) { const it = get(KIND[k].coll, id); confirm2('Supprimer ' + (it && it.name ? '« ' + it.name + ' »' : 'cet élément') + ' ?', k === 'tech' ? 'Sa fiche et ses liens seront supprimés. Les vidéos restent dans le Drive.' : '', 'Supprimer', () => removeItem(k, id)); s.el.style.transform = ''; }
         else removeItem(k, id); }, 180); }
       else s.el.style.transform = ''; }
   }
