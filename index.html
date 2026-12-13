@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.2';
+const APP_V = '2026-12-13.3';
 
 /* ================= Icônes ================= */
 const P = {
@@ -419,6 +419,17 @@ const TREE = {
 };
 const PRINCIPES = ['Théorie', 'Séquences de combat'];
 const POSITIONS = ['Debout', 'Un debout, un au sol', 'Garde', 'Demi-garde', 'Papillon', '100 kg', 'Montée', 'Tortue', 'Dos'];
+// Côtés de départ de chaque position (modifiables dans l'appli). Les identifiants dessus / dessous restent ceux des propositions automatiques.
+const sidesOf2 = (a, b) => [{ id: 'dessus', name: a }, { id: 'dessous', name: b }];
+function defaultSides(name) {
+  const n = norm(name);
+  if (n === 'debout' || n === 'distance' || n === 'clinch') return [];
+  if (n.indexOf('un debout') === 0) return sidesOf2('Debout', 'Au sol');
+  if (n.indexOf('dos') === 0) return sidesOf2('Derrière', 'Devant');
+  if (n.indexOf('contre la cage') === 0) return sidesOf2('Pousse contre la cage', 'Dos à la cage');
+  return sidesOf2('Au-dessus', 'En dessous');
+}
+const LUTTE_POS = ['Distance', 'Clinch', 'Contre la cage', 'Dos debout'];
 function defaultTypes() {
   const T = [];
   Object.entries(TREE).forEach(([d, L0]) => {
@@ -439,7 +450,7 @@ function defaultData() {
     },
     cats: [{ id: 'c-str', name: 'Striking MMA', domainId: 'd-str', order: 0 }, { id: 'c-lut', name: 'Lutte MMA', domainId: 'd-lut', order: 1 }, { id: 'c-mma', name: 'MMA', domainId: 'd-sho', order: 2 }, { id: 'c-gra', name: 'Grappling MMA', domainId: 'd-gra', order: 3 }],
     domains: dom, intentions: defaultIntentions(), types: defaultTypes(),
-    positions: POSITIONS.map((name, i) => ({ id: 'p' + i, name, order: i })),
+    positions: POSITIONS.map((name, i) => ({ id: 'p' + i, name, order: i, domainId: 'd-gra', sides: defaultSides(name) })).concat(LUTTE_POS.map((name, i) => ({ id: 'pl' + i, name, order: i, domainId: 'd-lut', sides: defaultSides(name) }))),
     techniques: [], variants: [], links: [], exercises: [], warmups: [], themes: [],
     cycles: {}, cycleLog: [], plans: {}, libres: [], files: {}, parked: {}, hints: {}, trashQ: []
   };
@@ -452,6 +463,14 @@ function migrate(d) {
     if (!d.techniques.length && !d.variants.length) { d.intentions = defaultIntentions(); d.types = defaultTypes(); }
     else if (!d.intentions.some(i => i.own)) { d.intentions.push(defaultIntentions()[3]); d.domains.forEach(dm => PRINCIPES.forEach((name, i) => d.types.push({ id: uid() + 'p' + i, domainId: dm.id, intentionId: 'i-pri', name, order: 50 + i }))); }
     d.v = 2;
+  }
+  // Positions par domaine, avec leurs côtés (avant : Grappling seulement, côtés fixes).
+  if (!d.posV) {
+    const dom = name => (d.domains.find(x => norm(x.name).indexOf(name) === 0) || {}).id;
+    const gra = dom('grappling'), lut = dom('lutte');
+    d.positions.forEach(p => { if (!p.domainId) p.domainId = gra || ''; if (!p.sides) p.sides = defaultSides(p.name); });
+    if (lut && !d.positions.some(p => p.domainId === lut)) LUTTE_POS.forEach((name, i) => d.positions.push({ id: uid() + 'l' + i, name, order: i, domainId: lut, sides: defaultSides(name) }));
+    d.posV = 1;
   }
   return d;
 }
@@ -468,7 +487,9 @@ const ownVariants = tid => D.variants.filter(v => v.techId === tid).sort(byOrder
 const typesFor = (dId, iId) => { const it = get('intentions', iId); return D.types.filter(y => y.domainId === dId && (it && it.own ? y.intentionId === it.id : !y.intentionId)).sort(byOrder); };
 const posOf = id => get('positions', id);
 const sideLabel = s => s === 'dessus' ? 'Au-dessus' : s === 'dessous' ? 'En dessous' : '';
-const posText = v => [posOf(v.positionId) && posOf(v.positionId).name, sideLabel(v.side)].filter(Boolean).join(' · ');
+const sideName = (p, sd) => { const x = p && (p.sides || []).find(y => y.id === sd); return x ? x.name : ''; };
+const positionsFor = dId => D.positions.filter(p => p.domainId === dId).sort(byOrder);
+const posText = v => { const p = posOf(v.positionId); return [p && p.name, sideName(p, v.side)].filter(Boolean).join(' · '); };
 const isGrap = dId => { const d = domOf(dId); return !!d && norm(d.name).indexOf('grappling') === 0; };
 const techExercises = tid => D.exercises.filter(e => (e.techIds || []).includes(tid));
 const techPath = t => { if (!t) return ''; const d = domOf(t.domainId), i = get('intentions', t.intentionId), y = get('types', t.typeId); return [d && d.name, i && i.name, y && y.name].filter(Boolean).join(' › '); };
@@ -1042,10 +1063,12 @@ function vBank(tab, path) {
       h += `<div class="crumbs"><a href="#/banque/techniques">${esc(L('techniques'))}</a>${ic('chev', 16)}<span>${esc(d.name)}</span></div>`;
       h += `<div class="list" data-sort="intentions">${D.intentions.slice().sort(byOrder).map(i => { const n = D.techniques.filter(t => t.domainId === d.id && t.intentionId === i.id).length;
         return swRow('intention', i.id, `<span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(i.name)}</span></span><span class="ct">${n}</span>`, { href: `#/banque/techniques/${d.id}/${i.id}`, sort: true }); }).join('')}</div>`;
-      if (isGrap(d.id)) {
+      {
         const vs = D.variants.filter(v => { const t = get('techniques', v.techId); return t && t.domainId === d.id; });
-        h += `<div class="sec"><h3>Positions</h3></div><div class="list">${D.positions.slice().sort(byOrder).map(p => { const n = vs.filter(v => v.positionId === p.id).length;
-          return `<a class="row" href="#/banque/position/${p.id}" data-lp="position:${p.id}"><span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(p.name)}</span></span><span class="ct">${n}</span></a>`; }).join('')}</div>`;
+        const ps = positionsFor(d.id);
+        h += `<div class="sec"><h3>Positions</h3><span class="small mu">${ps.length || ''}</span></div><div class="list" data-sort="positions">${ps.map(p => { const n = vs.filter(v => v.positionId === p.id).length;
+          return swRow('position', p.id, `<span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(p.name)}</span>${(p.sides || []).length ? `<span class="t2">${esc(p.sides.map(x => x.name).join(' · '))}</span>` : ''}</span><span class="ct">${n}</span>`, { href: `#/banque/position/${p.id}`, sort: true }); }).join('')}
+          <button class="row" data-act="addPosition" data-d="${d.id}"><span class="ico" style="color:var(--ac)">${ic('plus', 20)}</span><span class="tt"><span class="t1" style="color:var(--ac)">Nouvelle position</span></span></button></div>`;
       }
       fab = `<button class="fab" data-act="addIntention" aria-label="Ajouter une intention">${ic('plus')}</button>`;
     } else if (!yId) {
@@ -1102,7 +1125,7 @@ function vPosition(pid) {
   const p = posOf(pid); if (!p) return bar('Position', true) + '<div class="empty">Position introuvable</div>';
   const vs = D.variants.filter(v => v.positionId === p.id && get('techniques', v.techId));
   let h = bar(p.name, true);
-  const sides = [['dessus', 'Au-dessus'], ['dessous', 'En dessous'], ['', 'Sans côté']];
+  const sides = (p.sides || []).map(x => [x.id, x.name]).concat([['', (p.sides || []).length ? 'Sans côté' : 'Variantes']]);
   sides.forEach(([sd, lab]) => {
     const L0 = vs.filter(v => (v.side || '') === sd); if (!L0.length) return;
     const byTech = {}; L0.forEach(v => { (byTech[v.techId] = byTech[v.techId] || []).push(v); });
@@ -1110,6 +1133,7 @@ function vPosition(pid) {
       return `<a class="row" href="#/tech/${t.id}">${thumbHtml(byTech[t.id][0].fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc((get('intentions', t.intentionId) || {}).name || '')} · ${n} variante${n > 1 ? 's' : ''}</span></span><span class="chev">${ic('chev', 20)}</span></a>`; }).join('')}</div>`;
   });
   if (!vs.length) h += `<div class="empty">Aucune variante dans cette position</div>`;
+  h += `<div class="pad" style="padding-top:16px"><button class="btn ghost" data-act="editPosition" data-id="${p.id}">${ic('settings', 18)}Modifier la position et ses côtés</button></div>`;
   return `<main>${h}</main>${nav('banque')}`;
 }
 
@@ -1353,7 +1377,7 @@ function variantForm(techId, e, F) {
   openSheet({ title: F.isNew ? 'Nouvelle variante' : 'Variante', form: F, rebuild: () => variantForm(null, null, F),
     body: `<div class="field"><label for="fName">Nom</label><input id="fName" value="${esc(v.name)}" ${F.isNew && !v.name ? 'autofocus' : ''}></div>
     <div class="field"><label>Vidéo</label>${v.fileId ? vidBox(v.fileId) + `<div style="display:flex;gap:8px"><button class="btn ghost" data-act="fFile" style="height:40px">Changer</button><button class="btn ghost" data-act="fNoFile" style="height:40px">Retirer</button></div>` : `<button class="btn ghost" data-act="fFile" style="align-self:flex-start;height:40px">${ic('video', 18)}Choisir une vidéo</button>`}</div>
-    ${(() => { const t = get('techniques', F.item.techId); return t && isGrap(t.domainId) ? posFields(v.p, v.s, 'data-fv') : ''; })()}
+    ${(() => { const t = get('techniques', F.item.techId); return t ? posFields(t.domainId, v.p, v.s, 'data-fv') : ''; })()}
     <div class="field"><label>Aussi dans</label><div class="chips">${techChips(v.also)}</div><button class="btn ghost" data-act="fAlso" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>
     <div class="field"><label for="fNotes">Notes (facultatif)</label><textarea id="fNotes" rows="2">${esc(v.notes)}</textarea></div>`,
     foot: `${delBtn(F)}<button class="btn" data-act="formOk">Enregistrer</button>` });
@@ -1397,7 +1421,7 @@ function resolveGuess(g) {
   const i = D.intentions.find(x => norm(x.name) === norm(g.intention)); if (i) out.i = i.id;
   if (i) { const y = typesFor(d.id, i.id).find(x => norm(x.name) === norm(g.type)); if (y) out.y = y.id; }
   if (out.y && g.tech) { const t = D.techniques.find(x => x.domainId === d.id && x.intentionId === out.i && x.typeId === out.y && norm(x.name) === norm(g.tech)); if (t) out.t = t.id; else { out.t = 'new'; out.newT = g.tech; } }
-  const p = D.positions.find(x => norm(x.name) === norm(g.position)); if (p) out.p = p.id;
+  const p = (out.d ? positionsFor(out.d) : D.positions).find(x => norm(x.name) === norm(g.position)); if (p) { out.p = p.id; if (!(p.sides || []).some(x => x.id === out.s)) out.s = ''; }
   return out;
 }
 function classifyForm(fileId, st) {
@@ -1431,7 +1455,7 @@ function classifyForm(fileId, st) {
       <div class="field"><label for="cfT">Technique</label><select id="cfT" data-cf="t">${opts.map(o => `<option value="${esc(o.v)}" ${st.t === o.v ? 'selected' : ''}>${esc(o.n)}</option>`).join('')}<option value="new" ${st.t === 'new' ? 'selected' : ''}>Nouvelle technique…</option></select></div>
       ${st.t === 'new' ? `<div class="field"><label for="cfNT">Nom de la nouvelle technique</label><input id="cfNT" data-cfi="newT" value="${esc(st.newT)}" autocapitalize="sentences"></div>` : ''}
       <div class="field"><label for="cfV">Nom de la variante</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
-      ${isGrap(st.d) ? posFields(st.p, st.s, 'data-cf') : ''}`;
+      ${posFields(st.d, st.p, st.s, 'data-cf')}`;
     } else {
       h += `<div class="field"><label for="cfV">Nom de l’exercice</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
       <div class="field"><label>Techniques reliées</label><div class="chips">${techChips(st.techIds)}</div><button class="btn ghost" data-act="cfTechs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`;
@@ -1446,9 +1470,29 @@ function classifyForm(fileId, st) {
     foot: `<button class="btn ghost" data-act="cfDel" style="color:var(--err)">Supprimer</button><button class="btn ghost" data-act="cfSkip" style="margin-right:auto">Passer</button><button class="btn" data-act="cfOk">Classer</button>`, cf: { st, draw, fileId } });
 }
 // Position et côté (Grappling)
-function posFields(p, sd, attr) {
-  return `<div class="field"><label>Position</label><select ${attr}="p"><option value="">Aucune</option>${D.positions.slice().sort(byOrder).map(x => `<option value="${x.id}" ${p === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
-  <div class="field"><label>Côté</label><select ${attr}="s"><option value="">Aucun</option><option value="dessus" ${sd === 'dessus' ? 'selected' : ''}>Au-dessus</option><option value="dessous" ${sd === 'dessous' ? 'selected' : ''}>En dessous</option></select></div>`;
+function posFields(dId, p, sd, attr) {
+  const ps = positionsFor(dId); if (!ps.length) return '';
+  const cur = ps.find(x => x.id === p); const sides = cur ? (cur.sides || []) : [];
+  return `<div class="field"><label>Position</label><select ${attr}="p" onchange="posChanged()"><option value="">Aucune</option>${ps.map(x => `<option value="${x.id}" ${p === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+  ${sides.length ? `<div class="field"><label>Côté</label><select ${attr}="s"><option value="">Aucun</option>${sides.map(x => `<option value="${esc(x.id)}" ${sd === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}`;
+}
+// Position changée : les côtés proposés suivent.
+function posChanged() {
+  if (SHEET && SHEET.cf) { readCf(); SHEET.cf.st.s = ''; $('#cfBody').innerHTML = SHEET.cf.draw(); }
+  else if (SHEET && SHEET.form) { readForm(); SHEET.form.v.s = ''; SHEET.rebuild(); }
+}
+// Position valable pour ce domaine, côté valable pour cette position ; sinon on efface.
+function fixPos(dId, o, pk, sk) {
+  const p = positionsFor(dId).find(x => x.id === o[pk]); if (!p) { o[pk] = ''; o[sk] = ''; return; }
+  if (!(p.sides || []).some(x => x.id === o[sk])) o[sk] = '';
+}
+function posForm(p, dId) {
+  const st = { name: p ? p.name : '', sides: p ? (p.sides || []).map(x => ({ ...x })) : sidesOf2('Au-dessus', 'En dessous').map(x => ({ id: uid(), name: x.name })) };
+  const draw = () => `<div class="field"><label for="pfName">Nom</label><input id="pfName" value="${esc(st.name)}" ${p ? '' : 'autofocus'}></div>
+    <div class="field"><label>Côtés</label>${st.sides.map((x, i) => `<div style="display:flex;gap:8px;align-items:center"><input data-pfs="${i}" value="${esc(x.name)}" style="flex:1"><button class="ib" data-act="pfDel" data-i="${i}" aria-label="Retirer">${ic('close', 20)}</button></div>`).join('')}
+    <button class="btn ghost" data-act="pfAdd" style="align-self:flex-start;height:40px">${ic('plus', 18)}Ajouter un côté</button></div>`;
+  const read = () => { const n = $('#pfName'); if (n) st.name = n.value; document.querySelectorAll('[data-pfs]').forEach(el => { st.sides[+el.dataset.pfs].name = el.value; }); };
+  openSheet({ title: p ? 'Modifier la position' : 'Nouvelle position', body: `<div id="pfBody">${draw()}</div>`, foot: `<button class="btn" data-act="pfOk">Enregistrer</button>`, pf: { st, draw, read, p, dId } });
 }
 // Crée la technique si besoin et ajoute la variante. Renvoie la variante.
 function addVariantTo(st, name, fileId) {
@@ -1528,6 +1572,19 @@ const ACT = {
   pickFile(el) { const fn = SHEET.onPickFile; fn(el.dataset.id); },
   pmToggle(el) { const pm = SHEET.pm; const id = el.dataset.id; pm.sel.has(id) ? pm.sel.delete(id) : pm.sel.add(id); haptic(); $('#pml').innerHTML = pm.draw(); },
   pmDone() { const pm = SHEET.pm; pm.onDone([...pm.sel]); },
+  addPosition(el) { posForm(null, el.dataset.d); },
+  editPosition(el) { posForm(get('positions', el.dataset.id)); },
+  pfAdd() { const f = SHEET.pf; f.read(); f.st.sides.push({ id: uid(), name: '' }); $('#pfBody').innerHTML = f.draw(); const L0 = document.querySelectorAll('[data-pfs]'); if (L0.length) L0[L0.length - 1].focus(); },
+  pfDel(el) { const f = SHEET.pf; f.read(); f.st.sides.splice(+el.dataset.i, 1); $('#pfBody').innerHTML = f.draw(); },
+  pfOk() {
+    const f = SHEET.pf; f.read(); const name = f.st.name.trim(); if (!name) { $('#pfName').focus(); return; }
+    const sides = f.st.sides.map(x => ({ id: x.id, name: x.name.trim() })).filter(x => x.name);
+    if (f.p) {
+      const keep = new Set(sides.map(x => x.id)); Object.assign(f.p, { name, sides });
+      D.variants.forEach(v => { if (v.positionId === f.p.id && v.side && !keep.has(v.side)) v.side = ''; });
+    } else D.positions.push({ id: uid(), name, order: positionsFor(f.dId).length, domainId: f.dId, sides });
+    closeSheet(); save(); haptic(); toast(f.p ? 'Position modifiée' : 'Position ajoutée');
+  },
   inSort(el) { localStorage.setItem('ac-insort', el.dataset.v); haptic(); render(); },
   vidReplace(el) {
     if (!needV5()) return;
@@ -1627,7 +1684,7 @@ const ACT = {
     if (st.kind === 'variant') {
       if (!st.y) { toast('Ajoute d’abord un type dans ce domaine'); return; }
       if (st.t === 'new' && !(st.newT || '').trim()) { $('#cfNT').focus(); return; }
-      if (!isGrap(st.d)) { st.p = ''; st.s = ''; }
+      fixPos(st.d, st, 'p', 's');
       addVariantTo(st, name, cf.fileId);
     } else D.exercises.push({ id: uid(), name, text: '', domainId: st.d, techIds: st.techIds, fileId: cf.fileId });
     delete D.parked[cf.fileId]; delete D.hints[cf.fileId]; S.inbox = S.inbox.filter(f => f.id !== cf.fileId); save(true); haptic(); toast('Vidéo classée'); nextInbox(cf.fileId);
@@ -1695,6 +1752,7 @@ function lpMenu(kind, id) {
   if (kind === 'ex') items.push({ label: 'Modifier', icon: 'settings', fn: () => exerciseForm(get('exercises', id)) });
   if (kind === 'warm' || kind === 'theme') items.push({ label: 'Modifier', icon: 'settings', fn: () => textItemForm(kind, get(K.coll, id)) });
   if (kind === 'cat') items.push({ label: 'Modifier', icon: 'settings', fn: () => ACT.editCat({ dataset: { id } }) });
+  if (kind === 'position') items.push({ label: 'Modifier', icon: 'settings', fn: () => posForm(get('positions', id)) });
   if (kind === 'tech') items.push({ label: 'Déplacer', icon: 'folder', fn: () => moveTech(id) });
   if (kind === 'variant') items.push({ label: 'Changer de technique', icon: 'folder', fn: () => pickTech('Déplacer vers', t => { get('variants', id).techId = t.id; save(); }) });
   items.push({ label: 'Supprimer', icon: 'close', red: true, fn: () => {
