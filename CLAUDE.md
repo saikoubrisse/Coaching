@@ -60,3 +60,4 @@ Appli web (PWA) de Saïkou, coach de MMA, pour préparer ses cours : banque de t
 
 - Dépôt `saikoubrisse/coaching`, branche `main`, publié par GitHub Pages : https://saikoubrisse.github.io/Coaching/ (avec un C majuscule : le dépôt s’appelle « Coaching » et l’adresse respecte les majuscules)
 - Après une modif de `Code.gs`, c'est Saïkou qui redéploie (Gérer les déploiements, crayon, Nouvelle version ; jamais Nouveau déploiement).
+- Techniques sans nom (Striking : enchaînements) : au classement, « Sans nom, directement dans <Type> » range la vidéo dans une technique cachée `direct: true` (une par domaine/type/intention). La page du type affiche alors Attaque / Défense / Contre avec leurs vidéos. Drive : Domaine/Type/Intention. Titre facultatif (ex. « Jab, direct, low kick »).
