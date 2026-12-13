@@ -197,7 +197,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.5';
+const APP_V = '2026-12-13.6';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1722,6 +1722,8 @@ const ACT = {
   cfSkip() { nextInbox(SHEET.cf.fileId, true); },
   cfKind(el) { const cf = SHEET.cf; readCf(); cf.st.kind = el.dataset.v; $('#cfBody').innerHTML = cf.draw(); },
   cfTechs() { readCf(); const cf = SHEET.cf; const back = () => classifyForm(cf.fileId, cf.st); pickMany('Techniques reliées', D.techniques.slice().sort(byName), cf.st.techIds, ids => { cf.st.techIds = ids; back(); }, t => `<span style="font-size:16px">${esc(t.name)}</span><span class="small mu">${esc(techPath(t))}</span>`, back); },
+  cfBack() { const cf = SHEET && SHEET.cf; const sf = document.querySelector('.sheet.show .sf'); if (cf && sf && cf.foot0) { sf.innerHTML = cf.foot0; sf.style.flexWrap = ''; } },
+  cfSure() { const cf = SHEET && SHEET.cf; if (!cf) return; cf.sure = true; ACT.cfOk(); },
   cfOk() {
     const cf = SHEET.cf; readCf(); const st = cf.st; const name = (st.vName || '').trim(); if (!name) { $('#cfV').focus(); return; }
     if (st.kind === 'variant') {
@@ -1729,6 +1731,8 @@ const ACT = {
       if (st.t === 'new' && !(st.newT || '').trim()) { $('#cfNT').focus(); return; }
       fixPos(st.d, st, 'p', 's');
     }
+    if (!cf.sure) { cfConfirm(cf, name); return; }
+    cf.sure = false;
     const snap = JSON.stringify(D), inboxSnap = S.inbox.slice(), stSnap = JSON.parse(JSON.stringify(st)), fid = cf.fileId, src = srcOf(S.inbox.find(f => f.id === fid) || { id: fid });
     if (st.kind === 'variant') { const v = addVariantTo(st, name, fid); if (v) v.src = { name: src.name || '', path: src.path || [] }; }
     else D.exercises.push({ id: uid(), name, text: '', domainId: st.d, techIds: st.techIds, fileId: fid, at: Date.now(), src: { name: src.name || '', path: src.path || [] } });
@@ -1746,6 +1750,22 @@ const ACT = {
   importData() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json,.json'; i.onchange = () => { const f = i.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.techniques) throw 0; confirm2('Remplacer toutes les données ?', 'Les données actuelles seront remplacées par celles du fichier.', 'Remplacer', () => { D = migrate(Object.assign(defaultData(), d)); save(); toast('Données importées'); }); } catch (e) { toast('Fichier invalide'); } }); }; i.click(); },
   clearQ() { S.q = ''; render(); }
 };
+// Récapitulatif avant de classer : où la vidéo va être rangée, et sous quel nom.
+function cfConfirm(cf, name) {
+  const st = cf.st; const sf = document.querySelector('.sheet.show .sf'); if (!sf) { cf.sure = true; ACT.cfOk(); return; }
+  let lines;
+  if (st.kind === 'variant') {
+    const d = domOf(st.d), i = get('intentions', st.i), y = get('types', st.y);
+    const tn = st.t === 'new' ? (st.newT || '').trim() : st.t && st.t.startsWith('k:') ? st.t.slice(2) : (get('techniques', st.t) || {}).name;
+    const isNew = st.t === 'new' || (st.t || '').startsWith('k:') ? !D.techniques.some(x => x.domainId === st.d && x.intentionId === st.i && x.typeId === st.y && norm(x.name) === norm(tn)) : false;
+    const pos = st.p ? get('positions', st.p) : null;
+    lines = [[d && d.name, i && i.name, y && y.name].filter(Boolean).join(' › '), (tn || '') + (isNew ? ' (nouvelle technique)' : ''), 'Variante : ' + name, pos ? 'Position : ' + pos.name + (st.s ? ' · ' + sideName(pos, st.s) : '') : ''];
+  } else { const d = domOf(st.d); lines = [(d ? d.name : '') + ' › Exercices', name]; }
+  cf.foot0 = sf.innerHTML;
+  sf.innerHTML = `<div style="flex-basis:100%;padding:0 4px 8px;line-height:1.5"><div class="small mu" style="margin-bottom:2px">Classer cette vidéo ici ?</div>${lines.filter(Boolean).map((l, k) => `<div style="${k === 1 ? 'font-weight:500;font-size:17px' : 'color:var(--mu)'}">${esc(l)}</div>`).join('')}</div><button class="btn ghost" data-act="cfBack" style="margin-right:auto">Modifier</button><button class="btn" data-act="cfSure">Confirmer</button>`;
+  sf.style.flexWrap = 'wrap'; haptic();
+  const sb = document.querySelector('.sheet.show .sb'); if (sb) { const back = () => { sb.removeEventListener('input', back); sb.removeEventListener('change', back); ACT.cfBack(); }; sb.addEventListener('input', back); sb.addEventListener('change', back); }
+}
 function readCf() { const cf = SHEET && SHEET.cf; if (!cf) return; document.querySelectorAll('[data-cf]').forEach(s => { cf.st[s.dataset.cf] = s.value; }); document.querySelectorAll('[data-cfi]').forEach(s => { cf.st[s.dataset.cfi] = s.value; }); }
 function chooseOne(title, items, cur, fn) {
   const rows = items.slice().sort(byName).map(x => `<button class="pick" data-act="chooseItem" data-id="${x.id}"><span class="radio ${cur === x.id ? 'on' : ''}"></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px">${esc(x.name || x.text)}</span>${x.name && x.text ? `<span class="small mu">${esc(x.text)}</span>` : ''}</span></button>`).join('');
