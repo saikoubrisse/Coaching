@@ -255,11 +255,26 @@ function out_(o) {
 // FFK (Karaté Mix), FFKMDA (kickboxing). Chaque source est vérifiée à chaque lecture :
 // si le site ne se lit plus, on garde les anciennes dates, on le signale dans l'appli et par e-mail.
 const ACTU_SOURCES = {
-  fmmaf: { name: 'FMMAF', url: 'https://www.fmmaf.fr/calendrier-evenement-mma-france/' },
+  fmmaf: { name: 'FMMAF', url: 'https://www.fmmaf.fr/calendrier-evenement-mma-france/', url2: 'https://fmmaf.smoothcomp.com/en/federation/84/events/upcoming' },
   ffk: { name: 'FFK', url: 'https://www.ffkarate.fr/wp-json/wp/v2/calendrier?per_page=100&orderby=date&order=desc' },
-  ffkmda: { name: 'FFKMDA', url: 'https://www.ffkmda.com/calendrier/?sort_disciplines%5B%5D=17' }
+  ffkmda: { name: 'FFKMDA', url: 'https://www.ffkmda.com/calendrier/?sort_cats%5B%5D=21&sort_disciplines%5B%5D=17' }
 };
 const ACTU_FILE = 'actu-coaching.json';
+const ACTU_REV = 2; // à changer quand les règles de tri changent : la liste gardée est alors relue
+// Circuit fédéral uniquement (championnats, coupes, Open, ligues, sélections) : jamais les galas.
+function isFed_(name) { const n = noAccent_(name); return /championnat|coupe|open|league|ligue|region|departement|criterium|selection|tournoi|trophee/.test(n) && !/gala|fight night|nuit des/.test(n); }
+// Smoothcomp (inscriptions FMMAF : MMA League, Coupe et Championnat de France) : la liste est dans la page (var events = [...]).
+function parseSmooth_(html) {
+  const m = html.match(/var events = (\[[\s\S]*?\]);?\s*\n/); if (!m) return { ok: false, events: [] };
+  let d; try { d = JSON.parse(m[1]); } catch (e) { return { ok: false, events: [] }; }
+  const out = [];
+  d.forEach(function (x) {
+    if (!x || !/^\d{4}-\d{2}-\d{2}/.test(x.startdate || '')) return;
+    const city = String(x.location_city || '').trim();
+    out.push({ name: unHtml_(x.title), date: x.startdate.slice(0, 10), place: city ? city.charAt(0).toUpperCase() + city.slice(1) : '', url: x.url || '', reg: x.url || '', kind: 'MMA amateur' });
+  });
+  return { ok: true, events: out };
+}
 const MOIS = { janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12 };
 function pad2_(n) { return (n < 10 ? '0' : '') + n; }
 function noAccent_(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -310,7 +325,13 @@ function fetch_(url) {
   return r.getContentText();
 }
 function readSource_(id, url) {
-  if (id === 'fmmaf') return parseFmmaf_(fetch_(url));
+  if (id === 'fmmaf') {
+    let a = { ok: false, events: [] }, b = { ok: false, events: [] }, err = '';
+    try { a = parseFmmaf_(fetch_(url)); } catch (e) { err = String(e && e.message || e); }
+    try { b = parseSmooth_(fetch_(ACTU_SOURCES.fmmaf.url2)); } catch (e) {}
+    const seen = {}; const all = b.events.concat(a.events).filter(function (e) { const k = e.date + '|' + noAccent_(e.name); if (seen[k]) return false; seen[k] = 1; return true; });
+    return { ok: a.ok || b.ok, events: all, err: err };
+  }
   if (id === 'ffkmda') return parseFfkmda_(fetch_(url));
   if (id === 'ffk') {
     const json = fetch_(url); const first = parseFfk_(json, {});
@@ -329,6 +350,7 @@ function actuFile_() {
 function actu_(urls, force) {
   const f = actuFile_(); let c = {}; try { c = JSON.parse(f.getBlob().getDataAsString()) || {}; } catch (e) {}
   c.sources = c.sources || {}; c.events = c.events || {};
+  if (c.rev !== ACTU_REV) { c.at = 0; c.rev = ACTU_REV; Object.keys(c.events).forEach(function (k) { c.events[k] = (c.events[k] || []).filter(function (e) { return isFed_(e.name) || e.src === 'ffk'; }); }); }
   const fresh = c.at && Date.now() - c.at < 6 * 3600 * 1000 && JSON.stringify(c.urls || {}) === JSON.stringify(urls);
   if (fresh && !force) return { at: c.at, sources: c.sources, events: [].concat.apply([], Object.keys(c.events).map(function (k) { return c.events[k]; })) };
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return { at: c.at || 0, sources: c.sources, events: [].concat.apply([], Object.keys(c.events).map(function (k) { return c.events[k]; })) };
@@ -338,7 +360,7 @@ function actu_(urls, force) {
       const url = urls[id] || ACTU_SOURCES[id].url; const prev = c.sources[id] || {};
       let res; try { res = readSource_(id, url); } catch (e) { res = { ok: false, events: [], err: String(e && e.message || e) }; }
       if (res.ok) {
-        c.events[id] = res.events.filter(function (e) { return e.date >= today; }).map(function (e) { e.src = id; e.fed = ACTU_SOURCES[id].name; return e; });
+        c.events[id] = res.events.filter(function (e) { return e.date >= today && (id === 'ffk' || isFed_(e.name)); }).map(function (e) { e.src = id; e.fed = ACTU_SOURCES[id].name; return e; });
         c.sources[id] = { ok: true, at: Date.now(), n: c.events[id].length, url: url };
       } else {
         c.events[id] = (c.events[id] || []).filter(function (e) { return e.date >= today; });
