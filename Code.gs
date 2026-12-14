@@ -260,11 +260,11 @@ function out_(o) {
 // si le site ne se lit plus, on garde les anciennes dates, on le signale dans l'appli et par e-mail.
 const ACTU_SOURCES = {
   fmmaf: { name: 'FMMAF', url: 'https://www.fmmaf.fr/calendrier-evenement-mma-france/', url2: 'https://fmmaf.smoothcomp.com/en/federation/84/events/upcoming' },
-  ffk: { name: 'FFK', url: 'https://www.ffkarate.fr/wp-json/wp/v2/calendrier?per_page=100&orderby=date&order=desc' },
+  ffk: { name: 'FFK', url: 'https://www.ffkarate.fr/wp-json/wp/v2/calendrier?per_page=100&search=mix&orderby=date&order=desc' },
   ffkmda: { name: 'FFKMDA', url: 'https://www.ffkmda.com/calendrier/?sort_cats%5B%5D=21&sort_disciplines%5B%5D=17' }
 };
 const ACTU_FILE = 'actu-coaching.json';
-const ACTU_REV = 2; // à changer quand les règles de tri changent : la liste gardée est alors relue
+const ACTU_REV = 3; // à changer quand les règles de tri changent : la liste gardée est alors relue
 // Circuit fédéral uniquement (championnats, coupes, Open, ligues, sélections) : jamais les galas.
 function isFed_(name) { const n = noAccent_(name); return /championnat|coupe|open|league|ligue|region|departement|criterium|selection|tournoi|trophee/.test(n) && !/gala|fight night|nuit des/.test(n); }
 // Smoothcomp (inscriptions FMMAF : MMA League, Coupe et Championnat de France) : la liste est dans la page (var events = [...]).

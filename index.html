@@ -203,7 +203,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-15.2';
+const APP_V = '2026-12-15.3';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1401,6 +1401,10 @@ function actuForm(it) {
     body: `<div class="field"><label>Nom</label><input id="acN" value="${esc(it ? it.name : '')}" autofocus></div><div class="field"><label>Date</label><input id="acD" type="date" value="${it ? it.date : ''}"></div><div class="field"><label>Lieu</label><input id="acP" value="${esc(it ? it.place || '' : '')}"></div><div class="field"><label>Fédération</label><select id="acF">${ACTU_FEDS.concat([['autre', 'Autre']]).map(([k, t]) => `<option value="${k}" ${k === fed ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Lien (facultatif)</label><input id="acU" type="url" inputmode="url" value="${esc(it ? it.url || '' : '')}"></div>`,
     foot: `<button class="btn ghost" data-act="closeSheet">Annuler</button><button class="btn" data-act="actuSave">Enregistrer</button>` });
 }
+// Noms écrits tout en majuscules par certaines fédérations : remis en minuscules, sigles gardés.
+function niceName(n) { n = String(n || ''); if (n !== n.toUpperCase() || !/[A-Z]{4}/.test(n)) return n;
+  const keep = { FRANCE: 'France', IDF: 'IDF', MMA: 'MMA', KMX: 'KMX', K1: 'K1', FFKMDA: 'FFKMDA', FFK: 'FFK', FMMAF: 'FMMAF', CFJJB: 'CFJJB', FFL: 'FFL', ILE: 'Île', EUROPE: 'Europe' };
+  const t = n.toLowerCase().split(/(\s+|\/|-)/).map(w => keep[w.toUpperCase()] || w).join(''); return t.charAt(0).toUpperCase() + t.slice(1); }
 function fmtDay(iso) { const d = parseIso(iso); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
 function fmtStamp(t) { const d = new Date(t); if (isNaN(d)) return ''; return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' à ' + String(d.getHours()).padStart(2, '0') + ' h ' + String(d.getMinutes()).padStart(2, '0'); }
 async function loadActu(force) {
@@ -1434,7 +1438,7 @@ function vActu(tab) {
     evs.forEach(e => { const d = parseIso(e.date); const m = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
       if (m !== cur) { if (cur) h += '</div>'; cur = m; h += `<div class="sec"><h3>${m.charAt(0).toUpperCase() + m.slice(1)}</h3></div><div class="list">`; }
       const sub = [e.kind ? e.fed + ' · ' + e.kind : e.fed, e.place].filter(Boolean).join(' · ');
-      h += `<button class="row" data-act="actuOpen" data-id="${all.indexOf(e)}"><span class="ico" style="flex-direction:column;line-height:1.1;color:var(--ac)"><b style="font-size:18px;font-weight:500">${d.getDate()}</b><span style="font-size:11px">${MON3[d.getMonth()]}</span></span><span class="tt"><span class="t1">${esc(e.name)}</span><span class="t2">${esc(sub)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`; });
+      h += `<button class="row" data-act="actuOpen" data-id="${all.indexOf(e)}"><span class="ico" style="flex-direction:column;line-height:1.1;color:var(--ac)"><b style="font-size:18px;font-weight:500">${d.getDate()}</b><span style="font-size:11px">${MON3[d.getMonth()]}</span></span><span class="tt"><span class="t1">${esc(niceName(e.name))}</span><span class="t2">${esc(sub)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`; });
     h += '</div>';
   }
   const when = a && a.at ? 'Mis à jour le ' + fmtStamp(a.at) : '';
@@ -1927,7 +1931,7 @@ const ACT = {
   actuOpen(el) { const e = S.actuAll && S.actuAll[+el.dataset.id]; if (!e) return; const d = parseIso(e.date);
     if (e.manual) { openSheet({ title: e.name, body: `<div class="list">${[['Date', DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear()], ['Lieu', e.place || 'Non précisé'], ['Fédération', e.fed]].map(([k, v]) => `<div class="row"><span class="tt"><span class="t2">${k}</span><span class="t1">${esc(v)}</span></span></div>`).join('')}</div>`,
       foot: `<button class="btn ghost" data-act="actuDel" data-id="${e.id}" style="margin-right:auto">Supprimer</button>${e.url ? `<a class="btn ghost" href="${esc(e.url)}" target="_blank" rel="noopener">Lien</a>` : ''}<button class="btn" data-act="actuEdit" data-id="${e.id}">Modifier</button>` }); return; }
-    openSheet({ title: e.name, body: `<div class="list">${[['Date', DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear()], ['Lieu', e.place || 'Non précisé'], ['Fédération', e.fed + ' · ' + e.kind]].map(([k, v]) => `<div class="row"><span class="tt"><span class="t2">${k}</span><span class="t1">${esc(v)}</span></span></div>`).join('')}</div>`,
+    openSheet({ title: niceName(e.name), body: `<div class="list">${[['Date', DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear()], ['Lieu', e.place || 'Non précisé'], ['Fédération', e.fed + ' · ' + e.kind]].map(([k, v]) => `<div class="row"><span class="tt"><span class="t2">${k}</span><span class="t1">${esc(v)}</span></span></div>`).join('')}</div>`,
       foot: `${e.url ? `<a class="btn ghost" href="${esc(e.url)}" target="_blank" rel="noopener">Voir la compétition</a>` : ''}${e.reg ? `<a class="btn" href="${esc(e.reg)}" target="_blank" rel="noopener">S’inscrire</a>` : ''}` }); },
   menuPick(el) { const it = SHEET.items[+el.dataset.i]; closeSheet(true); it.fn(); },
   promptOk() { const o = SHEET; const v = $('#pIn') ? $('#pIn').value.trim() : true; if ($('#pIn') && !v) { $('#pIn').focus(); return; } closeSheet(); o.onOk(v); },
