@@ -59,6 +59,7 @@ Appli web (PWA) de Saïkou, coach de MMA, pour préparer ses cours : banque de t
 ## Mise en ligne
 
 - Dépôt `saikoubrisse/coaching`, branche `main`, publié par GitHub Pages : https://saikoubrisse.github.io/Coaching/ (avec un C majuscule : le dépôt s’appelle « Coaching » et l’adresse respecte les majuscules)
+- `appsscript.json` (manifeste du projet Apps Script) liste les autorisations du serveur (Drive, sites externes, e-mail) : Google ne les a pas ajoutées seul. Toute nouvelle autorisation s'ajoute là, puis il lance `testActu` dans l'éditeur pour accepter.
 - Après une modif de `Code.gs`, c'est Saïkou qui redéploie (Gérer les déploiements, crayon, Nouvelle version ; jamais Nouveau déploiement).
 - Techniques sans nom (Striking : enchaînements) : au classement, « Sans nom, directement dans <Type> » range la vidéo dans une technique cachée `direct: true` (une par domaine/type/intention). La page du type affiche alors Attaque / Défense / Contre avec leurs vidéos. Drive : Domaine/Type/Intention. Titre facultatif (ex. « Jab, direct, low kick »).
 - Nom automatique des vidéos : sans titre, une vidéo prend le nom de son dossier (« D'arce choke – Attaque – Demi-garde · Au-dessus », numéroté 1, 2… s'il y en a plusieurs), à l'écran et dans le Drive. Les noms de fichiers sans sens (IMG_, Enregistrement de l'écran, chiffres, suites aléatoires, liens) ne sont jamais repris comme titre ; un nom parlant (« Oliveira vs Holloway ») est pré-rempli. Pas de reconnaissance des personnes dans les vidéos.
