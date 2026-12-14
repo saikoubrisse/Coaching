@@ -87,6 +87,10 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .btn.ghost{background:transparent;color:var(--ac);border:1px solid var(--ln)}
 .btn.danger{background:var(--errbg);color:var(--err)}
 .btn.full{width:100%}
+.btn.sm{height:36px;padding:0 16px;font-size:14px}
+.card.warn{background:var(--errbg);color:var(--err);border-radius:16px}
+.card.warn .t1{font-size:16px;font-weight:500}.card.warn .t2{font-size:14px;line-height:1.4;margin-top:2px;opacity:.85}
+.card.warn .btn.ghost{color:var(--err);border-color:currentColor}.card.warn .btn:not(.ghost){background:var(--err);color:var(--errbg)}
 .btn:disabled{opacity:.4}
 .fab{position:fixed;right:max(16px,calc(50% - 344px));bottom:calc(96px + var(--safe-b));height:56px;min-width:56px;padding:0 16px;border-radius:16px;background:var(--cb);color:var(--ct);display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;font-weight:500;box-shadow:var(--shadow);z-index:15}
 .tabs{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--ln);padding:0 8px}
@@ -199,7 +203,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-13.19';
+const APP_V = '2026-12-14.1';
 
 /* ================= Icônes ================= */
 const P = {
@@ -209,6 +213,7 @@ const P = {
   week:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', bank:'<path d="M4 6h16M4 12h16M4 18h10"/>',
   hist:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', folder:'<path d="M3 7h6l2 2h10v10H3z"/>', link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   drag:'<path d="M5 9h14M5 15h14"/>', check:'<path d="M5 12l5 5 9-10"/>', spark:'<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>',
+  trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 6h3v1a4 4 0 0 1-3 3.9M7 6H4v1a4 4 0 0 0 3 3.9"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   down:'<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
   swap:'<path d="M4 8h13"/><path d="M14 4l4 4-4 4"/><path d="M20 16H7"/><path d="M10 12l-4 4 4 4"/>',
@@ -455,7 +460,7 @@ function defaultData() {
     v: 2, rev: 0, updated: 0,
     settings: {
       appName: 'Coaching',
-      labels: { semaine: 'Semaine', banque: 'Banque', historique: 'Historique', reglages: 'Réglages', techniques: 'Techniques', exercices: 'Exercices', echauffements: 'Échauffements', themes: 'Thèmes', aclasser: 'À classer' },
+      labels: { semaine: 'Semaine', banque: 'Banque', historique: 'Historique', reglages: 'Réglages', actu: 'Actu', techniques: 'Techniques', exercices: 'Exercices', echauffements: 'Échauffements', themes: 'Thèmes', aclasser: 'À classer' },
       week: [{ dow: 1, catId: 'c-str' }, { dow: 2, catId: 'c-lut' }, { dow: 4, catId: 'c-mma' }, { dow: 5, catId: 'c-gra' }, { dow: 6, fixed: 'Sparring', text: 'Échauffement\nSparring\nRetour au calme' }]
     },
     cats: [{ id: 'c-str', name: 'Striking MMA', domainId: 'd-str', order: 0 }, { id: 'c-lut', name: 'Lutte MMA', domainId: 'd-lut', order: 1 }, { id: 'c-mma', name: 'MMA', domainId: 'd-sho', order: 2 }, { id: 'c-gra', name: 'Grappling MMA', domainId: 'd-gra', order: 3 }],
@@ -511,7 +516,7 @@ const CONN = LS.get('conn', { url: '', key: '' });
 const S = { inbox: [], driveFiles: null, online: false, syncing: false, libre: LS.get('libre', null), sel: {}, scroll: {}, lastSync: 0, err: '' };
 
 const get = (coll, id) => D[coll].find(x => x.id === id);
-const L = k => D.settings.labels[k] || ({ reglages: 'Réglages' })[k] || k;
+const L = k => D.settings.labels[k] || ({ reglages: 'Réglages', actu: 'Actu' })[k] || k;
 const domOf = id => get('domains', id);
 const catOf = id => get('cats', id);
 // Nom affiché d'une vidéo de technique : son titre s'il en a un, sinon sa position, sinon « Vidéo ».
@@ -928,7 +933,7 @@ function startCycle(catId, techId) {
 /* ================= Rendu ================= */
 function route() { const h = location.hash.replace(/^#\/?/, '') || 'semaine'; return h.split('/').map(decodeURIComponent); }
 function nav(active) {
-  const it = [['semaine', 'week', L('semaine')], ['banque', 'bank', L('banque')], ['historique', 'hist', L('historique')], ['reglages', 'settings', L('reglages')]];
+  const it = [['semaine', 'week', L('semaine')], ['banque', 'bank', L('banque')], ['historique', 'hist', L('historique')], ['actu', 'trophy', L('actu')], ['reglages', 'settings', L('reglages')]];
   return `<nav class="nav"><div class="in">${it.map(([r, i, t]) => `<a href="#/${r}" class="${active === r ? 'on' : ''}" data-lp="label:${r}"><span class="pill">${ic(i)}</span>${esc(t)}</a>`).join('')}</div></nav>`;
 }
 // Mise en page commune : même barre du haut partout (titre + recherche), même ligne de chemin.
@@ -954,6 +959,7 @@ function render() {
     else if (r[0] === 'tech') { const t = get('techniques', r[1]), i = t && get('intentions', t.intentionId); html = t && t.direct ? vBank('techniques', [t.domainId, t.typeId]) : t && i && !i.own ? vFamily(t.domainId, t.typeId, t.name) : vTech(r[1]); }
     else if (r[0] === 'famille') html = vFamily(r[1], r[2], r[3]);
     else if (r[0] === 'historique') html = vHist(r[1] || 'semaines');
+    else if (r[0] === 'actu') html = vActu(r[1] || 'competitions');
     else if (r[0] === 'hist-libre') html = vLibreSaved(r[1]);
     else if (r[0] === 'reglages' && r[1] === 'classement') html = vClassement(r[2], r[3]);
     else if (r[0] === 'reglages') html = vSettings();
@@ -1381,6 +1387,51 @@ function vTech(id) {
   return `<main>${h}</main>${nav('banque')}`;
 }
 
+/* ---------- Actu ---------- */
+// Compétitions des fédérations, lues par le serveur (action actu) ; la dernière liste est gardée sur le téléphone.
+const ACTU_FEDS = [['fmmaf', 'FMMAF'], ['ffk', 'FFK'], ['ffkmda', 'FFKMDA']];
+const MON3 = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+function actuUrls() { return (D.settings.actuUrls = D.settings.actuUrls || {}); }
+function fmtDay(iso) { const d = parseIso(iso); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+function fmtStamp(t) { const d = new Date(t); if (isNaN(d)) return ''; return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' à ' + String(d.getHours()).padStart(2, '0') + ' h ' + String(d.getMinutes()).padStart(2, '0'); }
+async function loadActu(force) {
+  if (!CONN.url || S.actuBusy) return;
+  S.actuBusy = true; if (route()[0] === 'actu') render();
+  try {
+    const j = await apiRetry('actu', { urls: actuUrls(), force: !!force }, 60000, 2);
+    if (j.events) { S.actu = { at: j.at, sources: j.sources || {}, events: j.events, got: Date.now() }; LS.set('actu', S.actu); S.actuErr = ''; }
+    else S.actuErr = 'Mets à jour le serveur Google';
+  } catch (e) { S.actuErr = /inconnue/i.test(String(e.message)) ? 'Mets à jour le serveur Google' : (e.message || 'Erreur'); }
+  S.actuBusy = false; if (route()[0] === 'actu') render();
+}
+function vActu(tab) {
+  if (S.actu === undefined) S.actu = LS.get('actu', null);
+  const a = S.actu;
+  if (CONN.url && !S.actuBusy && !S.actuTried && (!a || Date.now() - (a.got || 0) > 3600e3)) { S.actuTried = true; setTimeout(() => loadActu(false), 0); }
+  const f = LS.get('actu-f', 'all');
+  let h = `<div class="top">${mainBar(L('actu'))}<div class="tabs"><a class="tab on" href="#/actu/competitions">Compétitions</a></div></div>`;
+  h += `<div class="chips scroll" style="padding-top:12px;padding-bottom:4px">${[['all', 'Toutes']].concat(ACTU_FEDS).map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="actuFilter" data-id="${k}">${t}</button>`).join('')}</div>`;
+  if (!CONN.url) return `<main>${h}<div class="empty">Drive non connecté</div></main>${nav('actu')}`;
+  const src = (a && a.sources) || {};
+  ACTU_FEDS.forEach(([k, t]) => { const x = src[k]; if (!x || x.ok !== false || (f !== 'all' && f !== k)) return;
+    h += `<div class="card warn" style="margin:12px 16px 0"><div class="t1">Calendrier ${t} illisible</div><div class="t2">${x.since ? 'Depuis le ' + fmtStamp(x.since).replace(/ à .*/, '') : 'Adresse à vérifier'}</div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${x.url ? `<a class="btn ghost sm" href="${esc(x.url)}" target="_blank" rel="noopener">Ouvrir le site</a>` : ''}<button class="btn sm" data-act="actuUrl" data-id="${k}">Changer l’adresse</button></div></div>`; });
+  const all = (a && a.events) || []; all.sort((x, y) => x.date.localeCompare(y.date) || x.name.localeCompare(y.name));
+  const evs = all.filter(e => f === 'all' || e.src === f);
+  if (!a) h += `<div class="empty">${S.actuBusy ? 'Chargement…' : esc(S.actuErr || 'Aucune compétition')}</div>`;
+  else if (!evs.length) h += `<div class="empty">Aucune compétition à venir</div>`;
+  else {
+    let cur = '';
+    evs.forEach(e => { const d = parseIso(e.date); const m = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+      if (m !== cur) { if (cur) h += '</div>'; cur = m; h += `<div class="sec"><h3>${m.charAt(0).toUpperCase() + m.slice(1)}</h3></div><div class="list">`; }
+      const sub = [e.fed + ' · ' + e.kind, e.place].filter(Boolean).join(' · ');
+      h += `<button class="row" data-act="actuOpen" data-id="${all.indexOf(e)}"><span class="ico" style="flex-direction:column;line-height:1.1;color:var(--ac)"><b style="font-size:18px;font-weight:500">${d.getDate()}</b><span style="font-size:11px">${MON3[d.getMonth()]}</span></span><span class="tt"><span class="t1">${esc(e.name)}</span><span class="t2">${esc(sub)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`; });
+    h += '</div>';
+  }
+  const when = a && a.at ? 'Mis à jour le ' + fmtStamp(a.at) : '';
+  h += `<div class="small" style="text-align:center;padding:16px 16px 8px;color:var(--mu)">${S.actuBusy ? 'Mise à jour…' : when}${S.actuErr && a && !S.actuBusy ? ' · ' + esc(S.actuErr) : ''}</div>`;
+  h += `<div style="display:flex;justify-content:center;padding-bottom:24px"><button class="btn ghost sm" data-act="actuRefresh">${ic('refresh', 18)}Actualiser</button></div>`;
+  return `<main>${h}</main>${nav('actu')}`;
+}
 /* ---------- Historique ---------- */
 function vHist(tab) {
   let h = `<div class="top">${mainBar(L('historique'))}<div class="tabs">${[['semaines', 'Semaines'], ['libres', 'Séances libres'], ['annee', 'Cette année']].map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/historique/${k}">${t}</a>`).join('')}</div></div>`;
@@ -1792,6 +1843,13 @@ function applyAuto() {
 const ACT = {
   back() { if (history.length > 1) history.back(); else location.hash = '#/semaine'; },
   closeSheet() { const o = SHEET; closeSheet(o && o.onClose ? true : undefined); if (o && o.onClose) o.onClose(); },
+  actuFilter(el) { LS.set('actu-f', el.dataset.id); render(); },
+  actuRefresh() { loadActu(true); },
+  actuUrl(el) { const k = el.dataset.id, x = (S.actu && S.actu.sources && S.actu.sources[k]) || {};
+    prompt2('Adresse du calendrier ' + ACTU_FEDS.find(f => f[0] === k)[1], actuUrls()[k] || x.url || '', v => { if (!/^https?:\/\//.test(v)) { toast('Adresse invalide'); return; } actuUrls()[k] = v; save(); loadActu(true); }, { ok: 'Enregistrer' }); },
+  actuOpen(el) { const e = S.actu && S.actu.events[+el.dataset.id]; if (!e) return; const d = parseIso(e.date);
+    openSheet({ title: e.name, body: `<div class="list">${[['Date', DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear()], ['Lieu', e.place || 'Non précisé'], ['Fédération', e.fed + ' · ' + e.kind]].map(([k, v]) => `<div class="row"><span class="tt"><span class="t2">${k}</span><span class="t1">${esc(v)}</span></span></div>`).join('')}</div>`,
+      foot: `${e.url ? `<a class="btn ghost" href="${esc(e.url)}" target="_blank" rel="noopener">Voir la compétition</a>` : ''}${e.reg ? `<a class="btn" href="${esc(e.reg)}" target="_blank" rel="noopener">S’inscrire</a>` : ''}` }); },
   menuPick(el) { const it = SHEET.items[+el.dataset.i]; closeSheet(true); it.fn(); },
   promptOk() { const o = SHEET; const v = $('#pIn') ? $('#pIn').value.trim() : true; if ($('#pIn') && !v) { $('#pIn').focus(); return; } closeSheet(); o.onOk(v); },
   pickT(el) { const fn = SHEET.onPickT; closeSheet(true); fn(get('techniques', el.dataset.id)); },
