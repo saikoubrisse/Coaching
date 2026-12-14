@@ -203,7 +203,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-14.2';
+const APP_V = '2026-12-15.1';
 
 /* ================= Icônes ================= */
 const P = {
@@ -959,7 +959,7 @@ function render() {
     else if (r[0] === 'tech') { const t = get('techniques', r[1]), i = t && get('intentions', t.intentionId); html = t && t.direct ? vBank('techniques', [t.domainId, t.typeId]) : t && i && !i.own ? vFamily(t.domainId, t.typeId, t.name) : vTech(r[1]); }
     else if (r[0] === 'famille') html = vFamily(r[1], r[2], r[3]);
     else if (r[0] === 'historique') html = vHist(r[1] || 'semaines');
-    else if (r[0] === 'actu') html = vActu(r[1] || 'competitions');
+    else if (r[0] === 'actu') html = r[1] === 'cartes' ? vCards() : vActu(r[1] || 'competitions');
     else if (r[0] === 'hist-libre') html = vLibreSaved(r[1]);
     else if (r[0] === 'reglages' && r[1] === 'classement') html = vClassement(r[2], r[3]);
     else if (r[0] === 'reglages') html = vSettings();
@@ -1418,7 +1418,7 @@ function vActu(tab) {
   const a = S.actu;
   if (CONN.url && !S.actuBusy && !S.actuTried && (!a || Date.now() - (a.got || 0) > 3600e3)) { S.actuTried = true; setTimeout(() => loadActu(false), 0); }
   const f = LS.get('actu-f', 'all');
-  let h = `<div class="top">${mainBar(L('actu'))}<div class="tabs"><a class="tab on" href="#/actu/competitions">Compétitions</a></div></div>`;
+  let h = `<div class="top">${mainBar(L('actu'))}${actuTabs('competitions')}</div>`;
   h += `<div class="chips scroll" style="padding-top:12px;padding-bottom:4px">${[['all', 'Toutes']].concat(ACTU_FEDS).map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="actuFilter" data-id="${k}">${t}</button>`).join('')}</div>`;
   const fab = `<button class="fab" data-act="actuAdd">${ic('plus')}Compétition</button>`;
   const src = (a && a.sources) || {};
@@ -1441,6 +1441,63 @@ function vActu(tab) {
   h += `<div class="small" style="text-align:center;padding:16px 16px 8px;color:var(--mu)">${S.actuBusy ? 'Mise à jour…' : when}${S.actuErr && a && !S.actuBusy ? ' · ' + esc(S.actuErr) : ''}</div>`;
   h += `<div style="display:flex;justify-content:center;padding-bottom:24px"><button class="btn ghost sm" data-act="actuRefresh">${ic('refresh', 18)}Actualiser</button></div>`;
   return `<main>${h}</main>${fab}${nav('actu')}`;
+}
+// Cartes de combats (action cards) : jamais de résultat affiché sans appui sur « Résultat ».
+const CARD_ORGS = [['ufc', 'UFC']];
+async function loadCards(force) {
+  if (!CONN.url || S.cardsBusy) return;
+  S.cardsBusy = true; if (route()[1] === 'cartes') render();
+  try {
+    const j = await apiRetry('cards', { force: !!force }, 90000, 2);
+    if (j.cards) { S.cards = { at: j.at, sources: j.sources || {}, cards: j.cards, got: Date.now() }; LS.set('cards', S.cards); S.cardsErr = ''; }
+    else S.cardsErr = 'Mets à jour le serveur Google';
+  } catch (e) { S.cardsErr = /inconnue/i.test(String(e.message)) ? 'Mets à jour le serveur Google' : (e.message || 'Erreur'); }
+  S.cardsBusy = false; if (route()[1] === 'cartes') render();
+}
+function actuTabs(tab) { return `<div class="tabs">${[['competitions', 'Compétitions'], ['cartes', 'Cartes']].map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/actu/${k}">${t}</a>`).join('')}</div>`; }
+function vCards() {
+  if (S.cards === undefined) S.cards = LS.get('cards', null);
+  const a = S.cards;
+  if (CONN.url && !S.cardsBusy && !S.cardsTried && (!a || Date.now() - (a.got || 0) > 3600e3)) { S.cardsTried = true; setTimeout(() => loadCards(false), 0); }
+  const f = LS.get('cards-f', 'all');
+  let h = `<div class="top">${mainBar(L('actu'))}${actuTabs('cartes')}</div>`;
+  h += `<div class="chips scroll" style="padding-top:12px;padding-bottom:4px">${[['all', 'Toutes']].concat(CARD_ORGS).map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="cardsFilter" data-id="${k}">${t}</button>`).join('')}</div>`;
+  const src = (a && a.sources) || {};
+  CARD_ORGS.forEach(([k, t]) => { const x = src[k]; if (!x || x.ok !== false || (f !== 'all' && f !== k)) return;
+    h += `<div class="card warn" style="margin:12px 16px 0"><div class="t1">Cartes ${t} illisibles</div><div class="t2">${x.since ? 'Depuis le ' + fmtStamp(x.since).replace(/ à .*/, '') : ''}</div></div>`; });
+  const all = (a && a.cards) || []; S.cardsAll = all;
+  const evs = all.filter(e => f === 'all' || e.src === f).slice().sort((x, y) => x.date.localeCompare(y.date));
+  if (!evs.length) h += `<div class="empty">${S.cardsBusy ? 'Chargement…' : esc(S.cardsErr || 'Aucun événement')}</div>`;
+  else {
+    const today = todayIso(); const past = evs.filter(e => e.date < today), next = evs.filter(e => e.date >= today);
+    const row = e => { const d = parseIso(e.date); const n = e.sections.reduce((s, x) => s + x.bouts.length, 0);
+      const ch = e.changed && Date.now() - e.changed < 7 * 864e5 ? `<span class="badge warn">Carte modifiée</span>` : '';
+      return `<button class="row" data-act="cardOpen" data-id="${all.indexOf(e)}"><span class="ico" style="flex-direction:column;line-height:1.1;color:var(--ac)"><b style="font-size:18px;font-weight:500">${d.getDate()}</b><span style="font-size:11px">${MON3[d.getMonth()]}</span></span><span class="tt"><span class="t1">${esc(e.name)}</span><span class="t2">${esc([n ? n + ' combat' + (n > 1 ? 's' : '') : 'Carte non annoncée', frPlace(e.place)].filter(Boolean).join(' · '))}</span>${ch ? `<span class="t2">${ch}</span>` : ''}</span><span class="chev">${ic('chev', 20)}</span></button>`; };
+    if (past.length) h += `<div class="sec"><h3>Derniers événements</h3></div><div class="list">${past.map(row).join('')}</div>`;
+    if (next.length) h += `<div class="sec"><h3>À venir</h3></div><div class="list">${next.map(row).join('')}</div>`;
+  }
+  const when = a && a.at ? 'Mis à jour le ' + fmtStamp(a.at) : '';
+  h += `<div class="small" style="text-align:center;padding:16px 16px 8px;color:var(--mu)">${S.cardsBusy ? 'Mise à jour…' : when}${S.cardsErr && a && !S.cardsBusy ? ' · ' + esc(S.cardsErr) : ''}</div>`;
+  h += `<div style="display:flex;justify-content:center;padding-bottom:24px"><button class="btn ghost sm" data-act="cardsRefresh">${ic('refresh', 18)}Actualiser</button></div>`;
+  return `<main>${h}</main>${nav('actu')}`;
+}
+// Traduction des termes anglais de Wikipédia.
+const FR_W = [[/^women'?s\s+/i, ''], [/strawweight/i, 'Poids pailles'], [/flyweight/i, 'Poids mouches'], [/bantamweight/i, 'Poids coqs'], [/featherweight/i, 'Poids plumes'], [/light heavyweight/i, 'Poids mi-lourds'], [/lightweight/i, 'Poids légers'], [/welterweight/i, 'Poids mi-moyens'], [/middleweight/i, 'Poids moyens'], [/heavyweight/i, 'Poids lourds'], [/catchweight/i, 'Poids intermédiaire']];
+function frWeight(w) { if (!w) return ''; const fem = /^women/i.test(w); let t = w; FR_W.forEach(([re, v]) => { t = t.replace(re, v); }); t = t.replace(/\s*\(([\d.]+) lb\)/, ' ($1 lb)'); return fem ? t + ' féminin' : t; }
+function frSection(t) { return String(t || '').replace(/\s*\(.*\)$/, '').replace(/^main card$/i, 'Carte principale').replace(/^early preliminary card$/i, 'Premières préliminaires').replace(/^preliminary card$/i, 'Préliminaires').replace(/^fight card$/i, 'Carte'); }
+function frNote(n) { return /championship|title/i.test(n || '') ? (/interim/i.test(n) ? 'Titre intérimaire' : 'Combat pour le titre') : ''; }
+function frHow(h) { return String(h || '').replace(/^Decision/i, 'Décision').replace(/unanimous/i, 'unanime').replace(/split/i, 'partagée').replace(/majority/i, 'majoritaire').replace(/^Submission/i, 'Soumission').replace(/rear-naked choke/i, 'étranglement arrière').replace(/guillotine choke/i, 'guillotine').replace(/arm-triangle choke/i, 'bras-tête').replace(/triangle choke/i, 'triangle').replace(/armbar/i, 'clé de bras').replace(/punches/i, 'coups de poing').replace(/elbows/i, 'coudes').replace(/knee/i, 'genou').replace(/head kick/i, 'high kick').replace(/body kick/i, 'middle').replace(/leg kicks?/i, 'low kicks').replace(/doctor stoppage/i, 'arrêt médical').replace(/^Draw/i, 'Égalité').replace(/^No contest/i, 'Sans décision'); }
+function frPlace(p) { return String(p || '').replace(/,?\s*U\.S\.$/, ', États-Unis').replace(/,\s*Nevada,\s*États-Unis$/, ', États-Unis').replace(/Australia$/, 'Australie').replace(/Canada$/, 'Canada').replace(/Japan$/, 'Japon').replace(/England$/, 'Angleterre').replace(/France$/, 'France').replace(/Brazil$/, 'Brésil').replace(/Mexico$/, 'Mexique').replace(/United Arab Emirates$/, 'Émirats arabes unis').replace(/Saudi Arabia$/, 'Arabie saoudite'); }
+function cardSheetBody(e) {
+  const d = parseIso(e.date);
+  let b = `<div class="small" style="padding:0 20px 8px;color:var(--mu)">${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}${e.venue ? ' · ' + esc(e.venue) : ''}${e.place ? ', ' + esc(frPlace(e.place)) : ''}</div>`;
+  if (e.changed && Date.now() - e.changed < 7 * 864e5) b += `<div class="small" style="padding:0 20px 8px;color:var(--err)">Carte modifiée le ${fmtStamp(e.changed)}</div>`;
+  const bout = (x, k) => `<div class="row" style="align-items:flex-start"><span class="tt"><span class="t1">${esc(x.a)} <span style="color:var(--mu)">vs</span> ${esc(x.b)}</span><span class="t2">${esc([frWeight(x.w), frNote(x.note)].filter(Boolean).join(' · '))}</span>${x.res ? `<span class="t2 res" id="res${k}" style="display:none;color:var(--ac)">${esc(x.res.win ? 'Victoire de ' + x.res.win : frHow(x.res.draw) || 'Sans vainqueur')}${x.res.how ? ' · ' + esc(frHow(x.res.how)) : ''}${x.res.round ? ' · R' + esc(x.res.round) : ''}${x.res.time ? ' ' + esc(x.res.time) : ''}</span>` : ''}</span>${x.res ? `<button class="btn ghost sm" data-act="cardRes" data-id="${k}">Résultat</button>` : ''}</div>`;
+  let k = 0;
+  e.sections.forEach(s => { b += `<div class="sec"><h3>${esc(frSection(s.title))}</h3></div><div class="list">${s.bouts.map(x => bout(x, k++)).join('')}</div>`; });
+  if (e.announced && e.announced.length) b += `<div class="sec"><h3>Combats annoncés</h3></div><div class="list">${e.announced.map(x => bout(x, k++)).join('')}</div>`;
+  if (!e.sections.length && !(e.announced || []).length) b += `<div class="empty">Carte non annoncée</div>`;
+  return b;
 }
 /* ---------- Historique ---------- */
 function vHist(tab) {
@@ -1863,6 +1920,10 @@ const ACT = {
   actuUrl(el) { const k = el.dataset.id, x = (S.actu && S.actu.sources && S.actu.sources[k]) || {};
     prompt2('Adresse du calendrier ' + ACTU_FEDS.find(f => f[0] === k)[1], actuUrls()[k] || x.url || '', v => { if (!/^https?:\/\//.test(v)) { toast('Adresse invalide'); return; } actuUrls()[k] = v; save(); loadActu(true); }, { ok: 'Enregistrer' }); },
   actuAdd() { actuForm(); },
+  cardsFilter(el) { LS.set('cards-f', el.dataset.id); render(); },
+  cardsRefresh() { loadCards(true); },
+  cardOpen(el) { const e = S.cardsAll && S.cardsAll[+el.dataset.id]; if (!e) return; openSheet({ title: e.name, body: cardSheetBody(e), foot: e.url && e.date >= todayIso() ? `<a class="btn ghost" href="${esc(e.url)}" target="_blank" rel="noopener">Page de l’événement</a>` : '' }); },
+  cardRes(el) { const r = document.getElementById('res' + el.dataset.id); if (r) { r.style.display = ''; el.remove(); } },
   actuOpen(el) { const e = S.actuAll && S.actuAll[+el.dataset.id]; if (!e) return; const d = parseIso(e.date);
     if (e.manual) { openSheet({ title: e.name, body: `<div class="list">${[['Date', DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear()], ['Lieu', e.place || 'Non précisé'], ['Fédération', e.fed]].map(([k, v]) => `<div class="row"><span class="tt"><span class="t2">${k}</span><span class="t1">${esc(v)}</span></span></div>`).join('')}</div>`,
       foot: `<button class="btn ghost" data-act="actuDel" data-id="${e.id}" style="margin-right:auto">Supprimer</button>${e.url ? `<a class="btn ghost" href="${esc(e.url)}" target="_blank" rel="noopener">Lien</a>` : ''}<button class="btn" data-act="actuEdit" data-id="${e.id}">Modifier</button>` }); return; }
