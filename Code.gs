@@ -472,3 +472,13 @@ function cards_(force) {
   } finally { lock.releaseLock(); }
   return out();
 }
+
+// À lancer à la main dans l'éditeur (Exécuter) : demande les autorisations (lire des sites, envoyer un e-mail) et affiche ce que lit chaque source.
+function testActu() {
+  Object.keys(ACTU_SOURCES).forEach(function (id) {
+    try { const r = readSource_(id, ACTU_SOURCES[id].url); Logger.log(id + ' : ' + (r.ok ? 'OK, ' + r.events.length + ' compétition(s)' : 'illisible')); }
+    catch (e) { Logger.log(id + ' : ERREUR ' + (e && e.message || e)); }
+  });
+  try { Logger.log('UFC : ' + parseWikiSchedule_(wiki_('List_of_UFC_events').text).length + ' événement(s)'); } catch (e) { Logger.log('UFC : ERREUR ' + (e && e.message || e)); }
+  if (false) MailApp.sendEmail('', '', '');
+}

@@ -203,7 +203,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-15.1';
+const APP_V = '2026-12-15.2';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1423,7 +1423,7 @@ function vActu(tab) {
   const fab = `<button class="fab" data-act="actuAdd">${ic('plus')}Compétition</button>`;
   const src = (a && a.sources) || {};
   ACTU_FEDS.forEach(([k, t]) => { const x = src[k]; if (!x || x.ok !== false || (f !== 'all' && f !== k)) return;
-    h += `<div class="card warn" style="margin:12px 16px 0"><div class="t1">Calendrier ${t} illisible</div><div class="t2">${x.since ? 'Depuis le ' + fmtStamp(x.since).replace(/ à .*/, '') : 'Adresse à vérifier'}</div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${x.url ? `<a class="btn ghost sm" href="${esc(x.url)}" target="_blank" rel="noopener">Ouvrir le site</a>` : ''}<button class="btn sm" data-act="actuUrl" data-id="${k}">Changer l’adresse</button></div></div>`; });
+    h += `<div class="card warn" style="margin:12px 16px 0"><div class="t1">Calendrier ${t} illisible</div><div class="t2">${x.since ? 'Depuis le ' + fmtStamp(x.since).replace(/ à .*/, '') : 'Adresse à vérifier'}${x.err ? ' · ' + esc(String(x.err).slice(0, 120)) : ''}</div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${x.url ? `<a class="btn ghost sm" href="${esc(x.url)}" target="_blank" rel="noopener">Ouvrir le site</a>` : ''}<button class="btn sm" data-act="actuUrl" data-id="${k}">Changer l’adresse</button></div></div>`; });
   const all = ((a && a.events) || []).concat(actuManual()); S.actuAll = all; all.sort((x, y) => x.date.localeCompare(y.date) || x.name.localeCompare(y.name));
   const evs = all.filter(e => f === 'all' || e.src === f);
   Object.entries(ACTU_LINKS).forEach(([k, [t, u]]) => { if (f === 'all' || f === k) h += `<div class="list" style="margin-top:8px"><a class="row" href="${u}" target="_blank" rel="noopener"><span class="ico" style="color:var(--ac)">${ic('open', 22)}</span><span class="tt"><span class="t1">${t}</span><span class="t2">cfjjb.com</span></span><span class="chev">${ic('chev', 20)}</span></a></div>`; });
@@ -1464,7 +1464,7 @@ function vCards() {
   h += `<div class="chips scroll" style="padding-top:12px;padding-bottom:4px">${[['all', 'Toutes']].concat(CARD_ORGS).map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="cardsFilter" data-id="${k}">${t}</button>`).join('')}</div>`;
   const src = (a && a.sources) || {};
   CARD_ORGS.forEach(([k, t]) => { const x = src[k]; if (!x || x.ok !== false || (f !== 'all' && f !== k)) return;
-    h += `<div class="card warn" style="margin:12px 16px 0"><div class="t1">Cartes ${t} illisibles</div><div class="t2">${x.since ? 'Depuis le ' + fmtStamp(x.since).replace(/ à .*/, '') : ''}</div></div>`; });
+    h += `<div class="card warn" style="margin:12px 16px 0"><div class="t1">Cartes ${t} illisibles</div><div class="t2">${x.since ? 'Depuis le ' + fmtStamp(x.since).replace(/ à .*/, '') : ''}${x.err ? ' · ' + esc(String(x.err).slice(0, 120)) : ''}</div></div>`; });
   const all = (a && a.cards) || []; S.cardsAll = all;
   const evs = all.filter(e => f === 'all' || e.src === f).slice().sort((x, y) => x.date.localeCompare(y.date));
   if (!evs.length) h += `<div class="empty">${S.cardsBusy ? 'Chargement…' : esc(S.cardsErr || 'Aucun événement')}</div>`;
