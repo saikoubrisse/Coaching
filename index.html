@@ -215,7 +215,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-15.8';
+const APP_V = '2026-12-15.9';
 
 /* ================= Icônes ================= */
 const P = {
@@ -479,13 +479,13 @@ function defaultData() {
     domains: dom, intentions: defaultIntentions(), types: defaultTypes(),
     positions: POSITIONS.map((name, i) => ({ id: 'p' + i, name, order: i, domainId: 'd-gra', sides: defaultSides(name) })).concat(LUTTE_POS.map((name, i) => ({ id: 'pl' + i, name, order: i, domainId: 'd-lut', sides: defaultSides(name) }))).concat(STRIKING_POS.map((name, i) => ({ id: 'ps' + i, name, order: i, domainId: 'd-str', sides: defaultSides(name) }))),
     techniques: [], variants: [], links: [], exercises: [], warmups: [], themes: [],
-    cycles: {}, cycleLog: [], plans: {}, libres: [], files: {}, parked: {}, hints: {}, trashQ: []
+    cycles: {}, cycleLog: [], queue: {}, plans: {}, libres: [], files: {}, parked: {}, hints: {}, trashQ: []
   };
 }
 // Mise à jour des données d'une version précédente de l'appli.
 function migrate(d) {
   const def = defaultData();
-  ['positions', 'parked', 'hints', 'trashQ'].forEach(k => { if (!d[k]) d[k] = def[k]; });
+  ['positions', 'parked', 'hints', 'trashQ', 'queue'].forEach(k => { if (!d[k]) d[k] = def[k]; });
   if ((d.v || 1) < 2) {
     if (!d.techniques.length && !d.variants.length) { d.intentions = defaultIntentions(); d.types = defaultTypes(); }
     else if (!d.intentions.some(i => i.own)) { d.intentions.push(defaultIntentions()[3]); d.domains.forEach(dm => PRINCIPES.forEach((name, i) => d.types.push({ id: uid() + 'p' + i, domainId: dm.id, intentionId: 'i-pri', name, order: 50 + i }))); }
@@ -936,6 +936,19 @@ function variantWeeks(catId, techId) {
   Object.entries(D.plans).forEach(([k, p]) => { const [cid, wk] = k.split('|'); if (cid === catId && p.techId === techId && p.variantId && wk >= c.start) { (out[p.variantId] = out[p.variantId] || []).push(weeksBetween(c.start, wk) + 1); } });
   return out;
 }
+// Techniques prévues pour les prochaines semaines, dans l'ordre choisi.
+function queueOf(catId) { return (D.queue[catId] || []).filter(id => get('techniques', id)); }
+function queueRemove(catId, tid) { D.queue[catId] = queueOf(catId).filter(x => x !== tid); }
+function queueHtml(catId) {
+  const q = queueOf(catId);
+  return `<div class="sec"><h3>À venir</h3><button class="lk" data-act="qAdd" data-cat="${catId}">Ajouter</button></div>` + (q.length
+    ? `<div class="list" data-sort="queue-${catId}">${q.map((id, i) => { const t = get('techniques', id); return swRow('queue', id, `<span class="ico">${i + 1}</span><span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc(techPath(t))}</span></span>`, { href: '#/tech/' + id, sort: true }); }).join('')}</div>`
+    : `<div class="pad small mu" style="padding-bottom:8px">Aucune technique</div>`);
+}
+function queueMenu(catId, tid) { const t = get('techniques', tid); if (!t) return;
+  menu(t.name, [{ label: 'Travailler maintenant', icon: 'refresh', fn: () => { queueRemove(catId, tid); startCycle(catId, tid); toast('Nouvelle technique en cours'); } },
+    { label: 'Retirer de la liste', icon: 'close', red: true, fn: () => queueDel(catId, tid) }]); }
+function queueDel(catId, tid) { const before = queueOf(catId); queueRemove(catId, tid); save(); toast('Retirée de la liste', 'Annuler', () => { D.queue[catId] = before; save(); }); }
 function startCycle(catId, techId) {
   const wk = weekKey(); D.cycles[catId] = { techId, start: wk };
   D.cycleLog.push({ catId, techId, start: wk });
@@ -1040,6 +1053,7 @@ function sessionBody(o) {
   if (!t) {
     h += `<div class="pad" style="padding-top:8px"><div class="small mu">${esc(c ? c.name : '')}</div><h1 class="h1" style="margin:4px 0 0">Aucune technique</h1></div>
       <div class="empty">${D.techniques.length ? '' : 'Ta banque est vide pour l’instant.'}<button class="btn" data-act="${mode === 'semaine' ? 'newTech' : 'libreGen'}" data-cat="${catId || ''}">${mode === 'semaine' ? 'Choisir une technique' : 'Générer une séance'}</button></div>`;
+    if (mode === 'semaine') h += queueHtml(catId) + `<div style="height:24px"></div>`;
     return h;
   }
   const wn = mode === 'semaine' ? cycleWeek(catId) : 0;
@@ -1073,6 +1087,7 @@ function sessionBody(o) {
   h += idea(L('echauffements').replace(/s$/, ''), wu, 'otherWarm', 'chooseWarm');
   h += idea(L('themes').replace(/s$/, ''), th, 'otherTheme', 'chooseTheme');
   if (mode === 'libre') h += `<div class="pad" style="padding-top:24px"><button class="btn full" data-act="libreSave">Enregistrer la séance</button></div>`;
+  if (mode === 'semaine') h += queueHtml(catId);
   h += `<div style="height:24px"></div>`;
   return h;
 }
@@ -2025,6 +2040,8 @@ const ACT = {
   actuAdd() { actuForm(); },
   cardsFilter(el) { LS.set('cards-f', el.dataset.id); render(); },
   cardsRefresh() { loadCards(true); },
+  qAdd(el) { const catId = el.dataset.cat; const c = catOf(catId); const cur = D.cycles[catId];
+    pickTech('Ajouter à À venir', t => { D.queue[catId] = queueOf(catId).filter(x => x !== t.id).concat([t.id]); save(); toast('Ajoutée à À venir'); }, { domainId: c && c.domainId, exclude: queueOf(catId).concat(cur ? [cur.techId] : []) }); },
   statsPeriod(el) { LS.set('stats-p', el.dataset.id); render(); },
   statsWeight() { const st = S.stats && S.stats.stats; if (!st || !st.wc) return; const pk = LS.get('stats-p', 'cinq'); const cnt = w => { const x = ((st.weights || {})[w] || {})[pk]; return x ? frNum(x.fights) + ' combats' : ''; };
     menu('Catégorie de poids', [{ label: 'Toutes les catégories', sub: frNum((st.periods[pk] || {}).fights) + ' combats', fn: () => { LS.set('stats-w', ''); render(); } }].concat(st.wc.map(w => ({ label: wcName(w), sub: w[2] + ' · ' + cnt(w[0]), fn: () => { LS.set('stats-w', w[0]); render(); } })))); },
@@ -2089,10 +2106,11 @@ const ACT = {
   // Semaine / séance
   newTech(el) {
     const catId = el.dataset.cat || (S.ctx && S.ctx.catId); const cur = D.cycles[catId]; const ex = cur ? [cur.techId] : [];
-    let prop = proposeTech(catId, null, ex, true);
+    const q = queueOf(catId).filter(id => !ex.includes(id));
+    let prop = q.length ? get('techniques', q[0]) : proposeTech(catId, null, ex, true);
     const show = () => {
-      const c = catOf(catId);
-      const body = prop ? `<div class="idea" style="margin:0 16px 8px;flex-direction:column;gap:6px"><span class="small" style="color:var(--ac);font-weight:500">${esc(techPath(prop))}</span><span style="font-size:22px;font-weight:500">${esc(prop.name)}</span><span class="small mu">${techVariants(prop.id).length} vidéo(s) · ${lastUsed(prop.id) ? 'vue la semaine du ' + esc(fmtShort(parseIso(lastUsed(prop.id)))) : 'jamais travaillée'}</span></div>`
+      const c = catOf(catId); const fromQ = prop && queueOf(catId).includes(prop.id);
+      const body = prop ? `<div class="idea" style="margin:0 16px 8px;flex-direction:column;gap:6px">${fromQ ? `<span class="small mu">Suivante dans À venir</span>` : ''}<span class="small" style="color:var(--ac);font-weight:500">${esc(techPath(prop))}</span><span style="font-size:22px;font-weight:500">${esc(prop.name)}</span><span class="small mu">${techVariants(prop.id).length} vidéo(s) · ${lastUsed(prop.id) ? 'vue la semaine du ' + esc(fmtShort(parseIso(lastUsed(prop.id)))) : 'jamais travaillée'}</span></div>`
         : `<div class="empty">Aucune technique dans ${esc(c ? (domOf(c.domainId) || {}).name || c.name : 'la banque')}</div>`;
       openSheet({ title: 'Nouvelle technique', body: body + `<div class="list"><button class="row" data-act="ntOther"><span style="color:var(--mu)">${ic('refresh', 22)}</span><span class="tt"><span class="t1">Autre idée</span></span></button><button class="row" data-act="ntPick"><span style="color:var(--mu)">${ic('search', 22)}</span><span class="tt"><span class="t1">Choisir dans la banque</span></span></button></div>`,
         foot: prop ? `<button class="btn" data-act="ntOk">Travailler cette technique</button>` : '', nt: { catId, get prop() { return prop; }, other() { const n = proposeTech(catId, null, ex.concat(prop ? [prop.id] : []), true) || prop; prop = n; show(); }, pick() { pickTech('Choisir une technique', t => { prop = t; show(); }, { domainId: c && c.domainId }); } } });
@@ -2100,7 +2118,7 @@ const ACT = {
     show();
   },
   ntOther() { SHEET.nt.other(); }, ntPick() { SHEET.nt.pick(); },
-  ntOk() { const nt = SHEET.nt; closeSheet(); startCycle(nt.catId, nt.prop.id); if (!location.hash.startsWith('#/seance')) location.hash = '#/seance/' + nt.catId; toast('Nouvelle technique en cours'); },
+  ntOk() { const nt = SHEET.nt; closeSheet(); queueRemove(nt.catId, nt.prop.id); startCycle(nt.catId, nt.prop.id); if (!location.hash.startsWith('#/seance')) location.hash = '#/seance/' + nt.catId; toast('Nouvelle technique en cours'); },
   sessMenu() { const catId = S.ctx.catId; menu(null, [{ label: 'Nouvelle technique', icon: 'refresh', fn: () => ACT.newTech({ dataset: { cat: catId } }) }, { label: 'Voir la technique', icon: 'bank', fn: () => { const p = plan(catId); if (p && p.techId) location.hash = '#/tech/' + p.techId; } }, { label: 'Arrêter cette technique', icon: 'close', red: true, fn: () => confirm2('Arrêter la technique en cours ?', 'Elle reste dans la banque et dans l’historique.', 'Arrêter', () => { delete D.cycles[catId]; delete D.plans[catId + '|' + weekKey()]; save(); }) }]); },
   pickVar(el) { const p = curPlan(); if (!p) return; p.variantId = p.variantId === el.dataset.id ? null : el.dataset.id; haptic(); commitPlan(); },
   pickEx(el) { const p = curPlan(); if (!p) return; const id = el.dataset.id; p.exIds = p.exIds || []; const i = p.exIds.indexOf(id); i >= 0 ? p.exIds.splice(i, 1) : p.exIds.push(id); haptic(); commitPlan(); },
@@ -2338,7 +2356,7 @@ document.addEventListener('pointerdown', e => {
   const h = e.target.closest('[data-drag]');
   if (h) { const item = h.closest('[data-sitem]'); const list = h.closest('[data-sort]'); if (item && list) { e.preventDefault(); DRAG = { item, list, y: e.clientY, kind: list.dataset.sort, moved: false }; item.querySelector('.row').classList.add('sorting'); haptic(); return; } }
   const el = e.target.closest('[data-lp]');
-  if (el) { LPfired = false; const x = e.clientX, y = e.clientY; LP = { el, x, y, t: setTimeout(() => { LPfired = true; haptic(); const [k, id] = el.dataset.lp.split(':'); if (k === 'label') labelMenu(id); else if (/^org(feds|cards)$/.test(k)) orgMenu(k.slice(3), id); else lpMenu(k, id); }, 480) }; }
+  if (el) { LPfired = false; const x = e.clientX, y = e.clientY; LP = { el, x, y, t: setTimeout(() => { LPfired = true; haptic(); const [k, id] = el.dataset.lp.split(':'); if (k === 'label') labelMenu(id); else if (k === 'queue') { const l = el.closest('[data-sort]'); if (l) queueMenu(l.dataset.sort.slice(6), id); } else if (/^org(feds|cards)$/.test(k)) orgMenu(k.slice(3), id); else lpMenu(k, id); }, 480) }; }
   const sw = e.target.closest('[data-sw]');
   if (sw && e.pointerType !== 'mouse') SW = { el: sw, wrap: sw.parentElement, x: e.clientX, y: e.clientY, dx: 0, active: false };
 }, { passive: false });
@@ -2365,7 +2383,8 @@ function endGesture(e, cancel) {
   if (LP) { clearTimeout(LP.t); LP = null; }
   if (DRAG) {
     const { item, list, kind, moved } = DRAG; item.style.transform = ''; item.style.zIndex = ''; item.querySelector('.row').classList.remove('sorting'); DRAG = null;
-    if (moved && /^org-/.test(kind)) { orgCfg(kind.slice(4)).order = [...list.querySelectorAll(':scope > [data-sitem]')].map(x => x.dataset.sitem); save(); render(); }
+    if (moved && /^queue-/.test(kind)) { D.queue[kind.slice(6)] = [...list.querySelectorAll(':scope > [data-sitem]')].map(x => x.dataset.sitem); save(); render(); }
+    else if (moved && /^org-/.test(kind)) { orgCfg(kind.slice(4)).order = [...list.querySelectorAll(':scope > [data-sitem]')].map(x => x.dataset.sitem); save(); render(); }
     else if (moved) { const ids = [...list.querySelectorAll(':scope > [data-sitem]')].map(x => x.dataset.sitem); const coll = kind === 'cats' ? 'cats' : kind; ids.forEach((id, i) => { const o = get(coll, id); if (o) o.order = i; }); save(); }
     LPfired = true; setTimeout(() => LPfired = false, 50); return;
   }
@@ -2373,7 +2392,8 @@ function endGesture(e, cancel) {
     const s = SW; SW = null; s.wrap.classList.remove('dragx');
     if (s.active) { LPfired = true; setTimeout(() => LPfired = false, 50);
       if (!cancel && s.dx < -s.el.offsetWidth * 0.35) { s.el.style.transform = 'translateX(-100%)'; haptic(); const [k, id] = s.el.dataset.sw.split(':'); setTimeout(() => {
-        if (['tech', 'domain', 'type', 'intention'].includes(k) && !blockers(k, id)) { const it = get(KIND[k].coll, id); confirm2('Supprimer ' + (it && it.name ? '« ' + it.name + ' »' : 'cet élément') + ' ?', k === 'tech' ? 'Sa fiche et ses liens seront supprimés. Les vidéos restent dans le Drive.' : '', 'Supprimer', () => removeItem(k, id)); s.el.style.transform = ''; }
+        if (k === 'queue') { const l = s.el.closest('[data-sort]'); if (l) queueDel(l.dataset.sort.slice(6), id); render(); }
+        else if (['tech', 'domain', 'type', 'intention'].includes(k) && !blockers(k, id)) { const it = get(KIND[k].coll, id); confirm2('Supprimer ' + (it && it.name ? '« ' + it.name + ' »' : 'cet élément') + ' ?', k === 'tech' ? 'Sa fiche et ses liens seront supprimés. Les vidéos restent dans le Drive.' : '', 'Supprimer', () => removeItem(k, id)); s.el.style.transform = ''; }
         else removeItem(k, id); }, 180); }
       else s.el.style.transform = ''; }
   }
