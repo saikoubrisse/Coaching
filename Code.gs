@@ -621,16 +621,36 @@ function koTarget_(d) { return /to head|head/i.test(d) ? 'tête' : /to body|body
 function koWhere_(d) { return /at distance/i.test(d) ? 'À distance' : /in clinch/i.test(d) ? 'Au clinch' : /ground|mount|back control|guard|side control|half/i.test(d) ? 'Au sol' : /flying|spinning/i.test(d) ? 'À distance' : ''; }
 function ofPair_(t) { const m = String(t || '').match(/(\d+)\s+of\s+(\d+)/); return m ? [+m[1], +m[2]] : [0, 0]; }
 function top_(o, n) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n); }
+// Catégories de poids UFC : id, nom, limite.
+const STATS_WC = [['h57', 'Mouche', '57 kg'], ['h61', 'Coq', '61 kg'], ['h66', 'Plume', '66 kg'], ['h70', 'Léger', '70 kg'], ['h77', 'Mi-moyen', '77 kg'], ['h84', 'Moyen', '84 kg'], ['h93', 'Mi-lourd', '93 kg'], ['h120', 'Lourd', '120 kg'],
+  ['f52', 'Paille', '52 kg'], ['f57', 'Mouche', '57 kg'], ['f61', 'Coq', '61 kg'], ['f66', 'Plume', '66 kg']];
+function statsWc_(w) {
+  const f = /women/i.test(w) ? 'f' : 'h';
+  if (/light heavyweight/i.test(w)) return 'h93';
+  if (/heavyweight/i.test(w)) return 'h120';
+  if (/strawweight/i.test(w)) return 'f52';
+  if (/flyweight/i.test(w)) return f + '57';
+  if (/bantamweight/i.test(w)) return f + '61';
+  if (/featherweight/i.test(w)) return f + '66';
+  if (/lightweight/i.test(w)) return 'h70';
+  if (/welterweight/i.test(w)) return 'h77';
+  if (/middleweight/i.test(w)) return 'h84';
+  return '';
+}
 function statsCompute_(resText, fsText, evText, nowMs) {
   const MON = { january: 0, february: 1, march: 2, april: 3, may: 4, june: 5, july: 6, august: 7, september: 8, october: 9, november: 10, december: 11 };
   const evDate = {}; let last = 0;
   csvObjs_(evText, ['EVENT', 'DATE']).forEach(function (e) { const m = e.DATE.match(/([A-Za-z]+)\s+(\d{1,2}),\s+(\d{4})/); if (!m || MON[m[1].toLowerCase()] === undefined) return; const t = Date.UTC(+m[3], MON[m[1].toLowerCase()], +m[2]); if (t <= nowMs) { evDate[e.EVENT] = t; if (t > last) last = t; } });
   const PER = { an: nowMs - 365 * 864e5, cinq: nowMs - 5 * 365 * 864e5, tout: 0 };
-  const P = {}; Object.keys(PER).forEach(function (k) { P[k] = { fights: 0, ko: 0, sub: 0, dec: 0, other: 0, rounds: { '1': 0, '2': 0, '3': 0, '4-5': 0 }, subs: {}, subPos: {}, koW: {}, koWhere: {}, koTop: {}, st: { head: 0, body: 0, leg: 0, dist: 0, clinch: 0, ground: 0, landed: 0, att: 0 }, td: [0, 0], kd: 0, fsFights: {} }; });
-  csvObjs_(resText, ['EVENT', 'BOUT', 'METHOD', 'ROUND', 'DETAILS']).forEach(function (r) {
+  const B = {};
+  const bucket = function (k, w) { const id = k + '|' + w; return B[id] || (B[id] = { fights: 0, ko: 0, sub: 0, dec: 0, other: 0, rounds: { '1': 0, '2': 0, '3': 0, '4-5': 0 }, subs: {}, subPos: {}, koW: {}, koWhere: {}, koTop: {}, st: { head: 0, body: 0, leg: 0, dist: 0, clinch: 0, ground: 0, landed: 0, att: 0 }, td: [0, 0], kd: 0, fsFights: {} }); };
+  const targets = function (t, wc) { const out = []; Object.keys(PER).forEach(function (k) { if (t < PER[k]) return; out.push(bucket(k, 'all')); if (wc) out.push(bucket(k, wc)); }); return out; };
+  const boutWc = {};
+  csvObjs_(resText, ['EVENT', 'BOUT', 'WEIGHTCLASS', 'METHOD', 'ROUND', 'DETAILS']).forEach(function (r) {
     const t = evDate[r.EVENT]; if (t === undefined) return;
+    const wc = statsWc_(r.WEIGHTCLASS || ''); boutWc[r.EVENT + '|' + r.BOUT] = wc;
     const m = r.METHOD, d = r.DETAILS.replace(/Technical Submission$/i, '');
-    Object.keys(PER).forEach(function (k) { if (t < PER[k]) return; const p = P[k]; p.fights++;
+    targets(t, wc).forEach(function (p) { p.fights++;
       let fin = false;
       if (/^KO|TKO/i.test(m)) { p.ko++; fin = true; const w = koWeapon_(d), g = koTarget_(d), wh = koWhere_(d); if (w) p.koW[w] = (p.koW[w] || 0) + 1; if (wh) p.koWhere[wh] = (p.koWhere[wh] || 0) + 1; if (w && wh && /doctor/i.test(m) === false) { const lab = w + (g ? (g === 'corps' ? ' au corps' : ' à la ' + g) : '') + ' · ' + wh.toLowerCase(); p.koTop[lab] = (p.koTop[lab] || 0) + 1; } }
       else if (/^Submission/i.test(m)) { p.sub++; fin = true; const f = subFam_(d); p.subs[f] = (p.subs[f] || 0) + 1; const ps = subPos_(d) || (f === 'Étranglement arrière' ? 'Depuis le dos' : ''); if (ps) { p.subPos[f] = p.subPos[f] || {}; p.subPos[f][ps] = (p.subPos[f][ps] || 0) + 1; } }
@@ -640,26 +660,28 @@ function statsCompute_(resText, fsText, evText, nowMs) {
   });
   if (fsText) csvObjs_(fsText, ['EVENT', 'BOUT', 'KD', 'SIG.STR.', 'TD', 'HEAD', 'BODY', 'LEG', 'DISTANCE', 'CLINCH', 'GROUND']).forEach(function (r) {
     const t = evDate[r.EVENT]; if (t === undefined) return;
+    const key = r.EVENT + '|' + r.BOUT;
     const sig = ofPair_(r['SIG.STR.']), td = ofPair_(r.TD), h = ofPair_(r.HEAD)[0], b = ofPair_(r.BODY)[0], l = ofPair_(r.LEG)[0], di = ofPair_(r.DISTANCE)[0], c = ofPair_(r.CLINCH)[0], g = ofPair_(r.GROUND)[0];
-    Object.keys(PER).forEach(function (k) { if (t < PER[k]) return; const s = P[k].st; s.head += h; s.body += b; s.leg += l; s.dist += di; s.clinch += c; s.ground += g; s.landed += sig[0]; s.att += sig[1]; P[k].td[0] += td[0]; P[k].td[1] += td[1]; P[k].kd += +r.KD || 0; P[k].fsFights[r.EVENT + '|' + r.BOUT] = 1; });
+    targets(t, boutWc[key] || '').forEach(function (p) { const s = p.st; s.head += h; s.body += b; s.leg += l; s.dist += di; s.clinch += c; s.ground += g; s.landed += sig[0]; s.att += sig[1]; p.td[0] += td[0]; p.td[1] += td[1]; p.kd += +r.KD || 0; p.fsFights[key] = 1; });
   });
   const pct = function (a, b) { return b ? Math.round(a * 1000 / b) / 10 : 0; };
-  const out = { at: nowMs, last: last, periods: {} };
-  Object.keys(P).forEach(function (k) { const p = P[k]; const nf = Object.keys(p.fsFights).length || 1; const fin = p.ko + p.sub;
-    out.periods[k] = {
+  const sum = function (p) { const nf = Object.keys(p.fsFights).length || 1; return {
       fights: p.fights, finishes: { ko: p.ko, sub: p.sub, dec: p.dec, other: p.other },
-      rounds: p.rounds, finTotal: fin,
+      rounds: p.rounds, finTotal: p.ko + p.sub,
       subs: top_(p.subs, 10).map(function (x) { return { name: x[0], n: x[1], pos: top_(p.subPos[x[0]] || {}, 3) }; }),
       koWeapon: top_(p.koW, 6), koWhere: top_(p.koWhere, 3), koTop: top_(p.koTop, 8),
       strikes: { target: [['Tête', p.st.head], ['Corps', p.st.body], ['Jambes', p.st.leg]], where: [['À distance', p.st.dist], ['Au clinch', p.st.clinch], ['Au sol', p.st.ground]], acc: pct(p.st.landed, p.st.att), perFight: Math.round(p.st.landed / nf) },
       td: { perFight: Math.round(p.td[0] * 10 / nf) / 10, acc: pct(p.td[0], p.td[1]) }, kdPerFight: Math.round(p.kd * 100 / nf) / 100
-    }; });
+    }; };
+  const out = { at: nowMs, last: last, periods: {}, weights: {}, wc: STATS_WC };
+  Object.keys(PER).forEach(function (k) { out.periods[k] = sum(bucket(k, 'all')); });
+  STATS_WC.forEach(function (w) { out.weights[w[0]] = {}; Object.keys(PER).forEach(function (k) { out.weights[w[0]][k] = sum(bucket(k, w[0])); }); });
   return out;
 }
 function stats_(force) {
   const root = rootFolder_(); const it = root.getFilesByName(STATS_FILE); const f = it.hasNext() ? it.next() : root.createFile(STATS_FILE, '{}', 'application/json');
   let c = {}; try { c = JSON.parse(f.getBlob().getDataAsString()) || {}; } catch (e) {}
-  if (c.at && Date.now() - c.at < 7 * 864e5 && !force) return { stats: c, source: c.source || { ok: true } };
+  if (c.at && c.weights && Date.now() - c.at < 7 * 864e5 && !force) return { stats: c, source: c.source || { ok: true } };
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return { stats: c, source: c.source || { ok: true } };
   try {
     const prev = c.source || {};
