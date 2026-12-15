@@ -29,7 +29,7 @@ function setup() {
 
 /* ---------- Appli web ---------- */
 function doGet() {
-  return out_({ ok: true, app: 'Coaching', v: 8 });
+  return out_({ ok: true, app: 'Coaching', v: 9 });
 }
 
 function doPost(e) {
@@ -39,23 +39,23 @@ function doPost(e) {
   if (!key || req.key !== key) return out_({ ok: false, error: 'Clé incorrecte' });
   // Lecture rapide, en petites demandes : les données, puis un dossier à la fois.
   if (req.action === 'data') {
-    try { return out_({ ok: true, v: 8, data: readData_(), root: rootFolder_().getId() }); }
+    try { return out_({ ok: true, v: 9, data: readData_(), root: rootFolder_().getId() }); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'list') {
-    try { return out_(Object.assign({ ok: true, v: 8 }, listFolder_(req.folder))); }
+    try { return out_(Object.assign({ ok: true, v: 9 }, listFolder_(req.folder))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'prune') {
     const done = [];
     (req.ids || []).slice(0, 100).forEach(function (id) { try { if (pruneFolder_(id)) done.push(id); } catch (e) {} });
-    return out_({ ok: true, v: 8, pruned: done });
+    return out_({ ok: true, v: 9, pruned: done });
   }
   // Jeton temporaire (1 h) pour envoyer ou récupérer une vidéo directement depuis l'iPhone.
   if (req.action === 'token') {
     try {
       const folder = req.path && req.path.length ? ensurePath_(req.path).getId() : null;
-      return out_({ ok: true, v: 8, token: ScriptApp.getOAuthToken(), folder: folder });
+      return out_({ ok: true, v: 9, token: ScriptApp.getOAuthToken(), folder: folder });
     } catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'load') {
@@ -64,18 +64,18 @@ function doPost(e) {
       const list = listVideos_();
       const lock = LockService.getScriptLock();
       if (lock.tryLock(1000)) { try { cleanEmpty_(rootFolder_(), 0); } finally { lock.releaseLock(); } }
-      return out_({ ok: true, v: 8, data: readData_(), files: list.videos, others: list.others });
+      return out_({ ok: true, v: 9, data: readData_(), files: list.videos, others: list.others });
     } catch (err) {
       return out_({ ok: false, error: String(err && err.message || err) });
     }
   }
   // Onglet Actu : compétitions lues sur les sites des fédérations, gardées en cache (6 h).
   if (req.action === 'cards') {
-    try { return out_(Object.assign({ ok: true, v: 8 }, cards_(!!req.force))); }
+    try { return out_(Object.assign({ ok: true, v: 9 }, cards_(!!req.force))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'actu') {
-    try { return out_(Object.assign({ ok: true, v: 8 }, actu_(req.urls || {}, !!req.force))); }
+    try { return out_(Object.assign({ ok: true, v: 9 }, actu_(req.urls || {}, !!req.force))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'share') {
@@ -84,7 +84,7 @@ function doPost(e) {
     (req.ids || []).slice(0, 50).forEach(function (id) {
       try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); done.push(id); } catch (e) {}
     });
-    return out_({ ok: true, v: 8, shared: done });
+    return out_({ ok: true, v: 9, shared: done });
   }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(60000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
@@ -92,7 +92,7 @@ function doPost(e) {
     if (req.action === 'save') {
       if (req.data) writeData_(req.data);
       const res = applyMoves_(req.moves || []);
-      return out_({ ok: true, v: 8, moved: res.moved, trashed: res.trashed });
+      return out_({ ok: true, v: 9, moved: res.moved, trashed: res.trashed });
     }
     return out_({ ok: false, error: 'Action inconnue' });
   } catch (err) {
@@ -384,7 +384,10 @@ function actu_(urls, force) {
 // ---------- Actu : cartes de combats (Wikipédia, sans jamais montrer le vainqueur en premier) ----------
 const CARDS_FILE = 'cartes-coaching.json';
 const WIKI_API = 'https://en.wikipedia.org/w/api.php?format=json&formatversion=2&redirects=1&action=parse&prop=wikitext&page=';
-const CARD_ORGS = { ufc: { name: 'UFC', list: 'List_of_UFC_events', section: 'Scheduled events' } };
+const CARD_ORGS = {
+  ufc: { name: 'UFC', list: 'List_of_UFC_events', section: 'Scheduled events' },
+  pfl: { name: 'PFL' }, hexagone: { name: 'Hexagone MMA' }, ares: { name: 'ARES' }, mvp: { name: 'MVP' }
+};
 const MONTHS_EN = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 function wiki_(page) {
   const r = UrlFetchApp.fetch(WIKI_API + encodeURIComponent(page), { muteHttpExceptions: true, headers: { 'User-Agent': 'CoachingApp/1.0 (personal use; MMA coach calendar)', 'Api-User-Agent': 'CoachingApp/1.0 (personal use)' } });
@@ -438,6 +441,112 @@ function parseWikiCard_(text) {
   if (am) am[1].split('\n').forEach(function (l) { const x = l.match(/^\*\s*([^:]+?)\s*bout:\s*(.+?)\s+vs\.\s+(.+)$/i); if (x) ann.push({ w: wikiPlain_(x[1]), a: wikiPlain_(x[2]), b: wikiPlain_(x[3]) }); });
   return { sections: sections.filter(function (s) { return s.bouts.length; }), announced: ann };
 }
+
+// ---- Sites officiels (PFL, Hexagone, ARES, MVP). Chaque lecteur renvoie [{ name, date, venue, place, url, sections, announced }].
+// « ZÉNITH PARIS LA VILLETTE » -> « Zénith Paris la Villette » ; un texte déjà en minuscules ne change pas.
+function caps_(t) { t = String(t || ''); if (t !== t.toUpperCase()) return t; return t.toLowerCase().replace(/(^|[\s'’(-])(\S)/g, function (m, a, b) { return a + b.toUpperCase(); }).replace(/ (La|Le|Les|De|Du|Des|D'|Et) /g, function (m) { return m.toLowerCase(); }).replace(/\bMma\b/g, 'MMA'); }
+function iso_(d, m, y) { return y + '-' + pad2_(+m) + '-' + pad2_(+d); }
+// Données structurées schema.org (SportsEvent) : date, salle et combats « A vs B ».
+function ldEvent_(html) {
+  let best = null; const re = /<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g; let m;
+  const walk = function (x) { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (x['@type'] === 'SportsEvent' && (!best || (x.competitor || []).length > (best.competitor || []).length)) best = x;
+    Object.keys(x).forEach(function (k) { if (k !== 'subEvent') walk(x[k]); }); };
+  while ((m = re.exec(html))) { try { walk(JSON.parse(m[1])); } catch (e) {} }
+  if (!best) return null;
+  const bouts = [];
+  if (best.subEvent && best.subEvent.length) best.subEvent.forEach(function (x) { const c = x.competitor || []; const n = c.length >= 2 ? [c[0].name, c[1].name] : String(x.name || '').split(/\s+vs\.?\s+/i); if (n[0] && n[1]) bouts.push({ w: '', a: unHtml_(n[0]), b: unHtml_(n[1]) }); });
+  else { const c = best.competitor || []; for (let i = 0; i + 1 < c.length; i += 2) bouts.push({ w: '', a: unHtml_(c[i].name), b: unHtml_(c[i + 1].name) }); }
+  const loc = best.location || {};
+  return { name: unHtml_(best.name), date: String(best.startDate || '').slice(0, 10), venue: unHtml_(loc.name || ''), place: unHtml_(typeof loc.address === 'string' ? loc.address : (loc.address && loc.address.addressLocality) || ''), sport: best.sport || '', bouts: bouts };
+}
+// Avant le combat comme après : jamais d'ordre qui trahit le vainqueur.
+function abc_(b) { if (b.b.toLowerCase() < b.a.toLowerCase()) { const t = b.a; b.a = b.b; b.b = t; } return b; }
+function cardOf_(bouts, title) { return bouts.length ? [{ title: title || 'Fight card', bouts: bouts.map(abc_) }] : []; }
+// Sans année sur la page : l'année qui place la date au plus près d'aujourd'hui.
+function nearYear_(m, d) { const now = new Date(); let best = ''; [-1, 0, 1].forEach(function (k) { const y = now.getFullYear() + k; const t = new Date(y, m - 1, d); if (!best || Math.abs(t - now) < Math.abs(new Date(best) - now)) best = iso_(d, m, y); }); return best; }
+function readPfl_(from, max) {
+  const html = fetch_('https://pflmma.com/events'); const cut = html.indexOf('id="nav-past"');
+  const list = []; let pos = 0; html.split('<div class="event-hub ').forEach(function (b, k) {
+    const start = pos; pos += b.length + 22; if (!k) return; const past = cut >= 0 && start > cut;
+    const url = (b.match(/href="(https:\/\/pflmma\.com\/event\/[^"]+)"/) || [])[1]; const dt = b.match(/<h6[^>]*>\s*[A-Za-z]{3},\s*([A-Za-z]{3})[a-z]*\s+(\d{1,2})\s*<\/h6>/);
+    if (!url || !dt) return; const mo = MONTHS_EN[dt[1].toLowerCase()]; if (!mo) return;
+    list.push({ url: url, past: past, date: nearYear_(mo, +dt[2]), name: unHtml_((b.match(/<h3[^>]*>([\s\S]*?)<\/h3>/) || [])[1]), venue: unHtml_((b.match(/<p[^>]*>([\s\S]*?)<\/p>/) || [])[1]) });
+  });
+  if (!list.length) throw new Error('Aucun événement trouvé');
+  // La liste n'a pas l'année : la vraie date vient de la page de l'événement (un gala passé peut dater d'une autre année).
+  // À venir en priorité, puis au plus 3 galas récents (à confirmer par leur page).
+  const seen = {}; const ok = list.filter(function (e) { if (seen[e.url] || e.date < from) return false; seen[e.url] = 1; return true; }).sort(function (x, y) { return x.date.localeCompare(y.date); });
+  return ok.filter(function (e) { return !e.past; }).slice(0, max).concat(ok.filter(function (e) { return e.past; }).slice(0, 3)).map(function (e) {
+      let ld = null; try { ld = ldEvent_(fetch_(e.url)); } catch (err) {}
+      if (e.past && !(ld && ld.date)) return null;
+      return { name: e.name || (ld && ld.name), date: (ld && ld.date) || e.date, venue: e.venue, place: '', url: e.url, sections: cardOf_(ld ? ld.bouts : []), announced: [] };
+    }).filter(function (e) { return e && e.date >= from; }).sort(function (x, y) { return x.date.localeCompare(y.date); }).slice(0, max);
+}
+function readMvp_(from, max) {
+  const html = fetch_('https://www.mostvaluablepromotions.com/events/?filter=upcoming'); const list = [];
+  html.split('<div class="event-card ').slice(1).forEach(function (b) {
+    const url = (b.match(/href="(https:\/\/www\.mostvaluablepromotions\.com\/event\/[^"]+)"/) || [])[1]; const dt = b.match(/([A-Z]+)\s+(\d{1,2}),\s+(\d{4})\s*<\/h2>/);
+    if (!url || !dt) return; const mo = MONTHS_EN[dt[1].slice(0, 3).toLowerCase()]; if (!mo) return;
+    const loc = unHtml_((b.match(/📍\s*([^<]+)</) || [])[1]); const i = loc.indexOf(',');
+    list.push({ url: url, date: iso_(dt[2], mo, dt[3]), name: unHtml_((b.match(/font-zuume[^>]*>([\s\S]*?)<\/p>/) || [])[1]), venue: i > 0 ? loc.slice(0, i) : loc, place: i > 0 ? loc.slice(i + 1).trim() : '', boxing: /^[^"]*event-boxing/.test(b) });
+  });
+  if (!list.length) throw new Error('Aucun événement trouvé');
+  const seen = {}; return list.filter(function (e) { if (seen[e.url] || e.date < from) return false; seen[e.url] = 1; return true; })
+    .sort(function (x, y) { return x.date.localeCompare(y.date); }).slice(0, max).map(function (e) {
+      let ld = null; try { ld = ldEvent_(fetch_(e.url)); } catch (err) {}
+      return { name: e.name, date: e.date, venue: e.venue, place: e.place, url: e.url, sport: e.boxing || /boxing/i.test(ld && ld.sport) ? 'Boxe' : '', sections: cardOf_(ld ? ld.bouts : []), announced: [] };
+    });
+}
+function readAres_(from, max) {
+  const list = []; const one = function (html, past) {
+    html.split('<div class="competition-resume ').slice(1).forEach(function (b) {
+      const dt = b.match(/(\d{2})\/(\d{2})\/(\d{4})/); const id = (b.match(/competition=(\d+)/) || [])[1]; const name = unHtml_((b.match(/title="([^"]+)"/) || [])[1]);
+      if (dt && name) list.push({ date: iso_(dt[1], dt[2], dt[3]), name: name, url: id ? 'https://www.aresfighting.com/events/?competition=' + id : 'https://www.aresfighting.com/events/', id: id });
+    });
+  };
+  one(fetch_('https://www.aresfighting.com/events/'));
+  if (!list.length) throw new Error('Aucun événement trouvé');
+  try { one(fetch_('https://www.aresfighting.com/events/?filter=past')); } catch (e) {}
+  const seen = {}; return list.filter(function (e) { if (seen[e.name] || e.date < from) return false; seen[e.name] = 1; return true; })
+    .sort(function (x, y) { return x.date.localeCompare(y.date); }).slice(0, max).map(function (e) {
+      const bouts = []; if (e.id) { try {
+        fetch_(e.url).split('<div class="fighter-line').slice(1).forEach(function (b) { const n = b.match(/<h4>([\s\S]*?)<\/h4>[\s\S]*?<h4>([\s\S]*?)<\/h4>/); if (n) bouts.push({ w: unHtml_((b.match(/<h3>([\s\S]*?)<\/h3>/) || [])[1]), a: unHtml_(n[1]), b: unHtml_(n[2]) }); });
+      } catch (err) {} }
+      return { name: e.name, date: e.date, venue: '', place: '', url: e.url, sections: cardOf_(bouts), announced: [] };
+    });
+}
+// Hexagone ne publie la carte qu'après le gala, avec les résultats (vainqueur en premier) : ordre alphabétique, résultat à part.
+function parseHexCard_(html) {
+  const lines = String(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '')).split(/<[^>]+>/).map(unHtml_).filter(function (x) { return x; });
+  const sections = []; let cur = null;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^(MAIN CARD|UNDERCARD|PRELIMS)$/i.test(l)) { cur = { title: /main/i.test(l) ? 'Main card' : 'Preliminary card', bouts: [] }; sections.push(cur); continue; }
+    if (l !== 'WINNER' || !cur) continue;
+    const a = lines[i - 1]; const get = function (k) { for (let j = i; j < Math.min(lines.length, i + 16); j++) if (lines[j] === k) return lines[j + 1] || ''; return ''; };
+    let w = ''; for (let j = i; j < i + 8; j++) if (lines[j] === 'ROUND') { w = lines[j - 1]; break; }
+    let b = ''; for (let j = i; j < Math.min(lines.length, i + 18); j++) if (/^DOWN TO/.test(lines[j])) { b = lines[j + 1] || ''; break; }
+    if (!a || !b) continue;
+    cur.bouts.push(abc_({ w: w, a: a, b: b, res: { win: a, how: get('METHOD'), round: get('ROUND'), time: get('TIME'), draw: '' } }));
+  }
+  return sections.filter(function (x) { return x.bouts.length; });
+}
+function readHexagone_(from, max) {
+  const html = fetch_('https://hexagonemma.fr/evenements/'); const list = [];
+  html.split('<article class="bde-loop-item').slice(1).forEach(function (b) {
+    const dt = b.match(/<p>\s*(\d{2})\/(\d{2})\/(\d{2,4})\s*(?:&#8211;|–|-)\s*([\s\S]*?)<\/p>/); const name = unHtml_((b.match(/<h2[^>]*>([\s\S]*?)<\/h2>/) || [])[1]);
+    if (!dt || !name) return; const y = dt[3].length === 2 ? '20' + dt[3] : dt[3]; const v = unHtml_(dt[4]); const i = v.lastIndexOf(',');
+    list.push({ date: iso_(dt[1], dt[2], y), name: caps_(name), venue: caps_(i > 0 ? v.slice(0, i).trim() : v), place: caps_(i > 0 ? v.slice(i + 1).trim() : ''), url: (b.match(/href="(https:\/\/hexagonemma\.fr\/event\/[^"]+)"/) || [])[1] || '' });
+  });
+  if (!list.length) throw new Error('Aucun événement trouvé');
+  const seen = {}; return list.filter(function (e) { const k = e.date + e.name; if (seen[k] || e.date < from) return false; seen[k] = 1; return true; })
+    .sort(function (x, y) { return x.date.localeCompare(y.date); }).slice(0, max).map(function (e) {
+      let sections = []; if (e.url) { try { sections = parseHexCard_(fetch_(e.url)); } catch (err) {} }
+      return { name: e.name, date: e.date, venue: e.venue, place: e.place, url: e.url || 'https://hexagonemma.fr/evenements/', sections: sections, announced: [] };
+    });
+}
+const CARD_READERS = { pfl: readPfl_, mvp: readMvp_, ares: readAres_, hexagone: readHexagone_ };
 function cards_(force) {
   const root = rootFolder_(); const it = root.getFilesByName(CARDS_FILE); const f = it.hasNext() ? it.next() : root.createFile(CARDS_FILE, '{}', 'application/json');
   let c = {}; try { c = JSON.parse(f.getBlob().getDataAsString()) || {}; } catch (e) {}
@@ -450,6 +559,14 @@ function cards_(force) {
     Object.keys(CARD_ORGS).forEach(function (id) {
       const o = CARD_ORGS[id]; const prev = c.sources[id] || {}; const old = {}; (c.cards[id] || []).forEach(function (x) { old[x.name] = x; });
       try {
+        if (CARD_READERS[id]) {
+          c.cards[id] = CARD_READERS[id](from, 4).map(function (e) {
+            const sig = JSON.stringify(e.sections.map(function (s) { return s.bouts.map(function (b) { return [b.a, b.b].sort().join('/'); }); }));
+            const o2 = old[e.name]; const changed = o2 && o2.sig && o2.sig !== sig && o2.sig !== '[]' ? Date.now() : (o2 && o2.changed) || 0;
+            return { org: o.name, src: id, name: e.name, date: e.date, venue: e.venue || '', place: e.place || '', url: e.url || '', sport: e.sport || '', sections: e.sections, announced: e.announced || [], sig: sig, changed: changed };
+          });
+          c.sources[id] = { ok: true, at: Date.now(), n: c.cards[id].length }; return;
+        }
         const list = wiki_(o.list); const sec = list.text.match(new RegExp('==\\s*' + o.section + '\\s*==([\\s\\S]*?)\\n==[^=]'));
         let evs = parseWikiSchedule_(sec ? sec[1] : '');
         // L'événement d'il y a 1 à 3 jours (déjà dans « Past events ») reste visible, sans le résultat.
@@ -480,5 +597,10 @@ function testActu() {
     catch (e) { Logger.log(id + ' : ERREUR ' + (e && e.message || e)); }
   });
   try { Logger.log('UFC : ' + parseWikiSchedule_(wiki_('List_of_UFC_events').text).length + ' événement(s)'); } catch (e) { Logger.log('UFC : ERREUR ' + (e && e.message || e)); }
+  const from = Utilities.formatDate(new Date(Date.now() - 3 * 864e5), 'Europe/Paris', 'yyyy-MM-dd');
+  Object.keys(CARD_READERS).forEach(function (id) {
+    try { const r = CARD_READERS[id](from, 4); Logger.log(CARD_ORGS[id].name + ' : ' + r.length + ' événement(s)' + (r.length ? ', prochain : ' + r[0].name + ' (' + r[0].sections.reduce(function (n, x) { return n + x.bouts.length; }, 0) + ' combats)' : '')); }
+    catch (e) { Logger.log(CARD_ORGS[id].name + ' : ERREUR ' + (e && e.message || e)); }
+  });
   if (false) MailApp.sendEmail('', '', '');
 }
