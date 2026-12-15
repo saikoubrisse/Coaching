@@ -203,7 +203,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-15.5';
+const APP_V = '2026-12-15.6';
 
 /* ================= Icônes ================= */
 const P = {
@@ -516,7 +516,7 @@ const CONN = LS.get('conn', { url: '', key: '' });
 const S = { inbox: [], driveFiles: null, online: false, syncing: false, libre: LS.get('libre', null), sel: {}, scroll: {}, lastSync: 0, err: '' };
 
 const get = (coll, id) => D[coll].find(x => x.id === id);
-const L = k => D.settings.labels[k] || ({ reglages: 'Réglages', actu: 'Actu' })[k] || k;
+const L = k => D.settings.labels[k] || ({ reglages: 'Réglages', actu: 'Actu', competitions: 'Compétitions', cartes: 'Cartes' })[k] || k;
 const domOf = id => get('domains', id);
 const catOf = id => get('cats', id);
 // Nom affiché d'une vidéo de technique : son titre s'il en a un, sinon sa position, sinon « Vidéo ».
@@ -1390,15 +1390,32 @@ function vTech(id) {
 /* ---------- Actu ---------- */
 // Compétitions des fédérations, lues par le serveur (action actu) ; la dernière liste est gardée sur le téléphone.
 const ACTU_FEDS = [['fmmaf', 'FMMAF'], ['ffk', 'FFK'], ['ffkmda', 'FFKMDA'], ['cfjjb', 'CFJJB'], ['ffl', 'FFL']];
+// Fédérations (Compétitions) et organisations (Cartes) : il les renomme, les réordonne et masque celles qu'il ne suit pas.
+const ORG_DEF = { feds: () => ACTU_FEDS, cards: () => CARD_ORGS };
+const ORG_TITLE = { feds: 'Fédérations', cards: 'Organisations' };
+function orgCfg(kind) { const o = (D.settings.orgs = D.settings.orgs || {}); const c = (o[kind] = o[kind] || { order: [], names: {}, off: [] });
+  if (kind === 'cards' && D.settings.cardsOff) { c.off = c.off.concat(D.settings.cardsOff); delete D.settings.cardsOff; } return c; }
+function orgList(kind) { const c = orgCfg(kind); const def = ORG_DEF[kind](); const rank = k => { const i = c.order.indexOf(k); return i < 0 ? 100 + def.findIndex(d => d[0] === k) : i; };
+  return def.map(([k, t]) => [k, c.names[k] || t]).sort((x, y) => rank(x[0]) - rank(y[0])); }
+function orgOn(kind) { const off = orgCfg(kind).off; return orgList(kind).filter(([k]) => !off.includes(k)); }
+function orgName(kind, k) { const x = orgList(kind).find(o => o[0] === k); return x ? x[1] : k; }
+function orgRank(kind, k) { const i = orgList(kind).findIndex(o => o[0] === k); return i < 0 ? 99 : i; }
+function orgBody(kind) { const off = orgCfg(kind).off;
+  return `<div class="list" data-sort="org-${kind}">${orgList(kind).map(([k, t]) => `<div class="swrap" data-sitem="${k}"><button class="row" data-act="orgToggle" data-kind="${kind}" data-id="${k}" data-lp="org${kind}:${k}"><span class="check ${off.includes(k) ? '' : 'on'}">${off.includes(k) ? '' : ic('check', 16)}</span><span class="tt"><span class="t1">${esc(t)}</span></span><span class="handle" data-drag="1" aria-hidden="true">${ic('drag', 20)}</span></button></div>`).join('')}</div>`; }
+function orgRefresh(kind) { const b = document.querySelector('.sheet.show [data-sort="org-' + kind + '"]'); render(); if (b) b.outerHTML = orgBody(kind); else setTimeout(() => ACT.orgOpen({ dataset: { kind } }), 250); }
+function orgMenu(kind, k) { const def = ORG_DEF[kind]().find(d => d[0] === k); if (!def) return;
+  const items = [{ label: 'Renommer', icon: 'note', fn: () => prompt2('Renommer', orgName(kind, k), v => { orgCfg(kind).names[k] = v.trim(); save(); orgRefresh(kind); }, { ok: 'Enregistrer' }) }];
+  if (orgCfg(kind).names[k]) items.push({ label: 'Nom d’origine (' + def[1] + ')', icon: 'refresh', fn: () => { delete orgCfg(kind).names[k]; save(); orgRefresh(kind); } });
+  menu(orgName(kind, k), items); }
 const ACTU_LINKS = { cfjjb: ['Calendrier CFJJB', 'https://cfjjb.com/competitions/calendrier-competitions'] };
-function actuManual() { const t = todayIso(); return (D.actuManual = D.actuManual || []).filter(e => e.date >= t).map(e => Object.assign({}, e, { manual: true, src: e.fed, fed: (ACTU_FEDS.find(f => f[0] === e.fed) || [0, 'Autre'])[1], kind: '' })); }
+function actuManual() { const t = todayIso(); return (D.actuManual = D.actuManual || []).filter(e => e.date >= t).map(e => Object.assign({}, e, { manual: true, src: e.fed, fed: ACTU_FEDS.some(f => f[0] === e.fed) ? orgName('feds', e.fed) : 'Autre', kind: '' })); }
 function todayIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 const MON3 = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 function actuUrls() { return (D.settings.actuUrls = D.settings.actuUrls || {}); }
 function actuForm(it) {
   const fed = it ? it.fed : (LS.get('actu-f', 'all') !== 'all' ? LS.get('actu-f', 'all') : 'cfjjb');
   openSheet({ title: it ? 'Modifier la compétition' : 'Nouvelle compétition', item: it || null,
-    body: `<div class="field"><label>Nom</label><input id="acN" value="${esc(it ? it.name : '')}" autofocus></div><div class="field"><label>Date</label><input id="acD" type="date" value="${it ? it.date : ''}"></div><div class="field"><label>Lieu</label><input id="acP" value="${esc(it ? it.place || '' : '')}"></div><div class="field"><label>Fédération</label><select id="acF">${ACTU_FEDS.concat([['autre', 'Autre']]).map(([k, t]) => `<option value="${k}" ${k === fed ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Lien (facultatif)</label><input id="acU" type="url" inputmode="url" value="${esc(it ? it.url || '' : '')}"></div>`,
+    body: `<div class="field"><label>Nom</label><input id="acN" value="${esc(it ? it.name : '')}" autofocus></div><div class="field"><label>Date</label><input id="acD" type="date" value="${it ? it.date : ''}"></div><div class="field"><label>Lieu</label><input id="acP" value="${esc(it ? it.place || '' : '')}"></div><div class="field"><label>Fédération</label><select id="acF">${orgList('feds').concat([['autre', 'Autre']]).map(([k, t]) => `<option value="${k}" ${k === fed ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Lien (facultatif)</label><input id="acU" type="url" inputmode="url" value="${esc(it ? it.url || '' : '')}"></div>`,
     foot: `<button class="btn ghost" data-act="closeSheet">Annuler</button><button class="btn" data-act="actuSave">Enregistrer</button>` });
 }
 // Noms écrits tout en majuscules par certaines fédérations : remis en minuscules, sigles gardés.
@@ -1425,14 +1442,15 @@ function vActu(tab) {
   if (CONN.url && !S.actuBusy && !S.actuTried && (!a || Date.now() - (a.got || 0) > 3600e3)) { S.actuTried = true; setTimeout(() => loadActu(false), 0); }
   const f = LS.get('actu-f', 'all');
   let h = `<div class="top">${mainBar(L('actu'))}${actuTabs('competitions')}</div>`;
-  h += `<div class="chips scroll" style="padding-top:12px;padding-bottom:4px">${[['all', 'Toutes']].concat(ACTU_FEDS).map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="actuFilter" data-id="${k}">${t}</button>`).join('')}</div>`;
+  h += `<div class="chips scroll" style="padding-top:12px;padding-bottom:4px">${[['all', 'Toutes']].concat(orgOn('feds')).map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="actuFilter" data-id="${k}">${t}</button>`).join('')}</div>`;
   const fab = `<button class="fab" data-act="actuAdd">${ic('plus')}Compétition</button>`;
   const src = (a && a.sources) || {};
-  ACTU_FEDS.forEach(([k, t]) => { const x = src[k]; if (!x || x.ok !== false || (f !== 'all' && f !== k)) return;
+  orgOn('feds').forEach(([k, t]) => { const x = src[k]; if (!x || x.ok !== false || (f !== 'all' && f !== k)) return;
     h += `<div class="card warn" style="margin:12px 16px 0"><div class="t1">Calendrier ${t} illisible</div><div class="t2">${x.since ? 'Depuis le ' + fmtStamp(x.since).replace(/ à .*/, '') : 'Adresse à vérifier'}${x.err ? ' · ' + esc(String(x.err).slice(0, 120)) : ''}</div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${x.url ? `<a class="btn ghost sm" href="${esc(x.url)}" target="_blank" rel="noopener">Ouvrir le site</a>` : ''}<button class="btn sm" data-act="actuUrl" data-id="${k}">Changer l’adresse</button></div></div>`; });
-  const all = ((a && a.events) || []).filter(e => !isLightOnly(e.name)).concat(actuManual()); S.actuAll = all; all.sort((x, y) => x.date.localeCompare(y.date) || x.name.localeCompare(y.name));
-  const evs = all.filter(e => f === 'all' || e.src === f);
-  Object.entries(ACTU_LINKS).forEach(([k, [t, u]]) => { if (f === 'all' || f === k) h += `<div class="list" style="margin-top:8px"><a class="row" href="${u}" target="_blank" rel="noopener"><span class="ico" style="color:var(--ac)">${ic('open', 22)}</span><span class="tt"><span class="t1">${t}</span><span class="t2">cfjjb.com</span></span><span class="chev">${ic('chev', 20)}</span></a></div>`; });
+  const all = ((a && a.events) || []).filter(e => !isLightOnly(e.name)).map(e => Object.assign({}, e, { fed: orgName('feds', e.src) })).concat(actuManual()); S.actuAll = all; all.sort((x, y) => x.date.localeCompare(y.date) || orgRank('feds', x.src) - orgRank('feds', y.src) || x.name.localeCompare(y.name));
+  const fOn = orgOn('feds').map(o => o[0]);
+  const evs = all.filter(e => f === 'all' ? (fOn.includes(e.src) || !ACTU_FEDS.some(x => x[0] === e.src)) : e.src === f);
+  Object.entries(ACTU_LINKS).forEach(([k, [t, u]]) => { if ((f === 'all' && fOn.includes(k)) || f === k) h += `<div class="list" style="margin-top:8px"><a class="row" href="${u}" target="_blank" rel="noopener"><span class="ico" style="color:var(--ac)">${ic('open', 22)}</span><span class="tt"><span class="t1">${t}</span><span class="t2">cfjjb.com</span></span><span class="chev">${ic('chev', 20)}</span></a></div>`; });
   if (!a && !evs.length) h += `<div class="empty">${S.actuBusy ? 'Chargement…' : esc(S.actuErr || 'Aucune compétition')}</div>`;
   else if (!evs.length) h += `<div class="empty">Aucune compétition à venir</div>`;
   else {
@@ -1445,14 +1463,11 @@ function vActu(tab) {
   }
   const when = a && a.at ? 'Mis à jour le ' + fmtStamp(a.at) : '';
   h += `<div class="small" style="text-align:center;padding:16px 16px 8px;color:var(--mu)">${S.actuBusy ? 'Mise à jour…' : when}${S.actuErr && a && !S.actuBusy ? ' · ' + esc(S.actuErr) : ''}</div>`;
-  h += `<div style="display:flex;justify-content:center;padding-bottom:24px"><button class="btn ghost sm" data-act="actuRefresh">${ic('refresh', 18)}Actualiser</button></div>`;
+  h += `<div style="display:flex;justify-content:center;padding-bottom:24px"><button class="btn ghost sm" data-act="actuRefresh">${ic('refresh', 18)}Actualiser</button><button class="btn ghost sm" data-act="orgOpen" data-kind="feds" style="margin-left:8px">Fédérations</button></div><div style="height:72px"></div>`;
   return `<main>${h}</main>${fab}${nav('actu')}`;
 }
 // Cartes de combats (action cards) : jamais de résultat affiché sans appui sur « Résultat ».
 const CARD_ORGS = [['ufc', 'UFC'], ['pfl', 'PFL'], ['hexagone', 'Hexagone MMA'], ['ares', 'ARES'], ['mvp', 'MVP']];
-// Organisations suivies : toutes sauf celles décochées dans « Organisations ».
-function cardOrgsOn() { const off = (D.settings && D.settings.cardsOff) || []; return CARD_ORGS.filter(([k]) => !off.includes(k)); }
-function cardOrgsBody() { const off = (D.settings && D.settings.cardsOff) || []; return `<div style="padding:0 8px 8px">${CARD_ORGS.map(([k, t]) => `<button class="pick" data-act="cardsOrgToggle" data-id="${k}"><span class="check ${off.includes(k) ? '' : 'on'}">${off.includes(k) ? '' : ic('check', 16)}</span><span style="flex:1;text-align:left">${t}</span></button>`).join('')}</div>`; }
 async function loadCards(force) {
   if (!CONN.url || S.cardsBusy) return;
   S.cardsBusy = true; if (route()[1] === 'cartes') render();
@@ -1463,31 +1478,31 @@ async function loadCards(force) {
   } catch (e) { S.cardsErr = /inconnue/i.test(String(e.message)) ? 'Mets à jour le serveur Google' : (e.message || 'Erreur'); }
   S.cardsBusy = false; if (route()[1] === 'cartes') render();
 }
-function actuTabs(tab) { return `<div class="tabs">${[['competitions', 'Compétitions'], ['cartes', 'Cartes']].map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/actu/${k}">${t}</a>`).join('')}</div>`; }
+function actuTabs(tab) { return `<div class="tabs">${['competitions', 'cartes'].map(k => `<a class="tab ${tab === k ? 'on' : ''}" href="#/actu/${k}" data-lp="label:${k}">${esc(L(k))}</a>`).join('')}</div>`; }
 function vCards() {
   if (S.cards === undefined) S.cards = LS.get('cards', null);
   const a = S.cards;
   if (CONN.url && !S.cardsBusy && !S.cardsTried && (!a || Date.now() - (a.got || 0) > 3600e3)) { S.cardsTried = true; setTimeout(() => loadCards(false), 0); }
-  const on = cardOrgsOn(); let f = LS.get('cards-f', 'all'); if (f !== 'all' && !on.some(([k]) => k === f)) f = 'all';
+  const on = orgOn('cards'); let f = LS.get('cards-f', 'all'); if (f !== 'all' && !on.some(([k]) => k === f)) f = 'all';
   let h = `<div class="top">${mainBar(L('actu'))}${actuTabs('cartes')}</div>`;
   h += `<div class="chips scroll" style="padding-top:12px;padding-bottom:4px">${[['all', 'Toutes']].concat(on).map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="cardsFilter" data-id="${k}">${t}</button>`).join('')}</div>`;
   const src = (a && a.sources) || {};
   on.forEach(([k, t]) => { const x = src[k]; if (!x || x.ok !== false || (f !== 'all' && f !== k)) return;
     h += `<div class="card warn" style="margin:12px 16px 0"><div class="t1">Cartes ${t} illisibles</div><div class="t2">${x.since ? 'Depuis le ' + fmtStamp(x.since).replace(/ à .*/, '') : ''}${x.err ? ' · ' + esc(String(x.err).slice(0, 120)) : ''}</div></div>`; });
   const all = (a && a.cards) || []; S.cardsAll = all;
-  const evs = all.filter(e => (f === 'all' ? on.some(([k]) => k === e.src) : e.src === f)).slice().sort((x, y) => x.date.localeCompare(y.date));
+  const evs = all.filter(e => (f === 'all' ? on.some(([k]) => k === e.src) : e.src === f)).slice().sort((x, y) => x.date.localeCompare(y.date) || orgRank('cards', x.src) - orgRank('cards', y.src));
   if (!evs.length) h += `<div class="empty">${S.cardsBusy ? 'Chargement…' : esc(S.cardsErr || 'Aucun événement')}</div>`;
   else {
     const today = todayIso(); const past = evs.filter(e => e.date < today), next = evs.filter(e => e.date >= today);
     const row = e => { const d = parseIso(e.date); const n = e.sections.reduce((s, x) => s + x.bouts.length, 0);
       const ch = e.changed && Date.now() - e.changed < 7 * 864e5 ? `<span class="badge warn">Carte modifiée</span>` : '';
-      return `<button class="row" data-act="cardOpen" data-id="${all.indexOf(e)}"><span class="ico" style="flex-direction:column;line-height:1.1;color:var(--ac)"><b style="font-size:18px;font-weight:500">${d.getDate()}</b><span style="font-size:11px">${MON3[d.getMonth()]}</span></span><span class="tt"><span class="t1">${esc(e.name)}</span><span class="t2">${esc([f === 'all' ? e.org : '', e.sport, n ? n + ' combat' + (n > 1 ? 's' : '') : 'Carte non annoncée', frPlace(e.place)].filter(Boolean).join(' · '))}</span>${ch ? `<span class="t2">${ch}</span>` : ''}</span><span class="chev">${ic('chev', 20)}</span></button>`; };
+      return `<button class="row" data-act="cardOpen" data-id="${all.indexOf(e)}"><span class="ico" style="flex-direction:column;line-height:1.1;color:var(--ac)"><b style="font-size:18px;font-weight:500">${d.getDate()}</b><span style="font-size:11px">${MON3[d.getMonth()]}</span></span><span class="tt"><span class="t1">${esc(e.name)}</span><span class="t2">${esc([f === 'all' ? orgName('cards', e.src) : '', e.sport, n ? n + ' combat' + (n > 1 ? 's' : '') : 'Carte non annoncée', frPlace(e.place)].filter(Boolean).join(' · '))}</span>${ch ? `<span class="t2">${ch}</span>` : ''}</span><span class="chev">${ic('chev', 20)}</span></button>`; };
     if (past.length) h += `<div class="sec"><h3>Derniers événements</h3></div><div class="list">${past.map(row).join('')}</div>`;
     if (next.length) h += `<div class="sec"><h3>À venir</h3></div><div class="list">${next.map(row).join('')}</div>`;
   }
   const when = a && a.at ? 'Mis à jour le ' + fmtStamp(a.at) : '';
   h += `<div class="small" style="text-align:center;padding:16px 16px 8px;color:var(--mu)">${S.cardsBusy ? 'Mise à jour…' : when}${S.cardsErr && a && !S.cardsBusy ? ' · ' + esc(S.cardsErr) : ''}</div>`;
-  h += `<div style="display:flex;justify-content:center;padding-bottom:24px"><button class="btn ghost sm" data-act="cardsRefresh">${ic('refresh', 18)}Actualiser</button><button class="btn ghost sm" data-act="cardsOrgs" style="margin-left:8px">Organisations</button></div>`;
+  h += `<div style="display:flex;justify-content:center;padding-bottom:24px"><button class="btn ghost sm" data-act="cardsRefresh">${ic('refresh', 18)}Actualiser</button><button class="btn ghost sm" data-act="orgOpen" data-kind="cards" style="margin-left:8px">Organisations</button></div>`;
   return `<main>${h}</main>${nav('actu')}`;
 }
 // Traduction des termes anglais de Wikipédia.
@@ -1927,14 +1942,14 @@ const ACT = {
   actuFilter(el) { LS.set('actu-f', el.dataset.id); render(); },
   actuRefresh() { loadActu(true); },
   actuUrl(el) { const k = el.dataset.id, x = (S.actu && S.actu.sources && S.actu.sources[k]) || {};
-    prompt2('Adresse du calendrier ' + ACTU_FEDS.find(f => f[0] === k)[1], actuUrls()[k] || x.url || '', v => { if (!/^https?:\/\//.test(v)) { toast('Adresse invalide'); return; } actuUrls()[k] = v; save(); loadActu(true); }, { ok: 'Enregistrer' }); },
+    prompt2('Adresse du calendrier ' + orgName('feds', k), actuUrls()[k] || x.url || '', v => { if (!/^https?:\/\//.test(v)) { toast('Adresse invalide'); return; } actuUrls()[k] = v; save(); loadActu(true); }, { ok: 'Enregistrer' }); },
   actuAdd() { actuForm(); },
   cardsFilter(el) { LS.set('cards-f', el.dataset.id); render(); },
   cardsRefresh() { loadCards(true); },
-  cardsOrgs() { openSheet({ title: 'Organisations', body: cardOrgsBody() }); },
-  cardsOrgToggle(el) { const k = el.dataset.id; D.settings.cardsOff = D.settings.cardsOff || []; const i = D.settings.cardsOff.indexOf(k);
-    if (i >= 0) D.settings.cardsOff.splice(i, 1); else if (cardOrgsOn().length > 1) D.settings.cardsOff.push(k); else { toast('Garde au moins une organisation'); return; }
-    haptic(); save(); const b = el.closest('.sb'); if (b) b.innerHTML = cardOrgsBody(); render(); },
+  orgOpen(el) { const k = el.dataset.kind; openSheet({ title: ORG_TITLE[k], body: `<div style="padding:0 0 8px">${orgBody(k)}</div>` }); },
+  orgToggle(el) { if (LPfired) return; const kind = el.dataset.kind, k = el.dataset.id; const c = orgCfg(kind); const i = c.off.indexOf(k);
+    if (i >= 0) c.off.splice(i, 1); else if (orgOn(kind).length > 1) c.off.push(k); else { toast('Garde au moins une ' + (kind === 'feds' ? 'fédération' : 'organisation')); return; }
+    haptic(); save(); orgRefresh(kind); },
   cardOpen(el) { const e = S.cardsAll && S.cardsAll[+el.dataset.id]; if (!e) return; openSheet({ title: e.name, body: cardSheetBody(e), foot: e.url && e.date >= todayIso() ? `<a class="btn ghost" href="${esc(e.url)}" target="_blank" rel="noopener">Page de l’événement</a>` : '' }); },
   cardRes(el) { const r = document.getElementById('res' + el.dataset.id); if (r) { r.style.display = ''; el.remove(); } },
   actuOpen(el) { const e = S.actuAll && S.actuAll[+el.dataset.id]; if (!e) return; const d = parseIso(e.date);
@@ -2240,7 +2255,7 @@ document.addEventListener('pointerdown', e => {
   const h = e.target.closest('[data-drag]');
   if (h) { const item = h.closest('[data-sitem]'); const list = h.closest('[data-sort]'); if (item && list) { e.preventDefault(); DRAG = { item, list, y: e.clientY, kind: list.dataset.sort, moved: false }; item.querySelector('.row').classList.add('sorting'); haptic(); return; } }
   const el = e.target.closest('[data-lp]');
-  if (el) { LPfired = false; const x = e.clientX, y = e.clientY; LP = { el, x, y, t: setTimeout(() => { LPfired = true; haptic(); const [k, id] = el.dataset.lp.split(':'); if (k === 'label') labelMenu(id); else lpMenu(k, id); }, 480) }; }
+  if (el) { LPfired = false; const x = e.clientX, y = e.clientY; LP = { el, x, y, t: setTimeout(() => { LPfired = true; haptic(); const [k, id] = el.dataset.lp.split(':'); if (k === 'label') labelMenu(id); else if (/^org(feds|cards)$/.test(k)) orgMenu(k.slice(3), id); else lpMenu(k, id); }, 480) }; }
   const sw = e.target.closest('[data-sw]');
   if (sw && e.pointerType !== 'mouse') SW = { el: sw, wrap: sw.parentElement, x: e.clientX, y: e.clientY, dx: 0, active: false };
 }, { passive: false });
@@ -2262,10 +2277,13 @@ document.addEventListener('pointermove', e => {
 document.addEventListener('pointerup', e => endGesture(e));
 document.addEventListener('pointercancel', e => endGesture(e, true));
 function endGesture(e, cancel) {
+  // Après un appui long, seul le « clic » du relâchement est ignoré : le menu ouvert reste utilisable dès le toucher suivant.
+  if (LPfired) setTimeout(() => { LPfired = false; }, 350);
   if (LP) { clearTimeout(LP.t); LP = null; }
   if (DRAG) {
     const { item, list, kind, moved } = DRAG; item.style.transform = ''; item.style.zIndex = ''; item.querySelector('.row').classList.remove('sorting'); DRAG = null;
-    if (moved) { const ids = [...list.querySelectorAll(':scope > [data-sitem]')].map(x => x.dataset.sitem); const coll = kind === 'cats' ? 'cats' : kind; ids.forEach((id, i) => { const o = get(coll, id); if (o) o.order = i; }); save(); }
+    if (moved && /^org-/.test(kind)) { orgCfg(kind.slice(4)).order = [...list.querySelectorAll(':scope > [data-sitem]')].map(x => x.dataset.sitem); save(); render(); }
+    else if (moved) { const ids = [...list.querySelectorAll(':scope > [data-sitem]')].map(x => x.dataset.sitem); const coll = kind === 'cats' ? 'cats' : kind; ids.forEach((id, i) => { const o = get(coll, id); if (o) o.order = i; }); save(); }
     LPfired = true; setTimeout(() => LPfired = false, 50); return;
   }
   if (SW) {
