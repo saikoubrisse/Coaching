@@ -29,7 +29,7 @@ function setup() {
 
 /* ---------- Appli web ---------- */
 function doGet() {
-  return out_({ ok: true, app: 'Coaching', v: 9 });
+  return out_({ ok: true, app: 'Coaching', v: 10 });
 }
 
 function doPost(e) {
@@ -39,23 +39,23 @@ function doPost(e) {
   if (!key || req.key !== key) return out_({ ok: false, error: 'Clé incorrecte' });
   // Lecture rapide, en petites demandes : les données, puis un dossier à la fois.
   if (req.action === 'data') {
-    try { return out_({ ok: true, v: 9, data: readData_(), root: rootFolder_().getId() }); }
+    try { return out_({ ok: true, v: 10, data: readData_(), root: rootFolder_().getId() }); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'list') {
-    try { return out_(Object.assign({ ok: true, v: 9 }, listFolder_(req.folder))); }
+    try { return out_(Object.assign({ ok: true, v: 10 }, listFolder_(req.folder))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'prune') {
     const done = [];
     (req.ids || []).slice(0, 100).forEach(function (id) { try { if (pruneFolder_(id)) done.push(id); } catch (e) {} });
-    return out_({ ok: true, v: 9, pruned: done });
+    return out_({ ok: true, v: 10, pruned: done });
   }
   // Jeton temporaire (1 h) pour envoyer ou récupérer une vidéo directement depuis l'iPhone.
   if (req.action === 'token') {
     try {
       const folder = req.path && req.path.length ? ensurePath_(req.path).getId() : null;
-      return out_({ ok: true, v: 9, token: ScriptApp.getOAuthToken(), folder: folder });
+      return out_({ ok: true, v: 10, token: ScriptApp.getOAuthToken(), folder: folder });
     } catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'load') {
@@ -64,18 +64,22 @@ function doPost(e) {
       const list = listVideos_();
       const lock = LockService.getScriptLock();
       if (lock.tryLock(1000)) { try { cleanEmpty_(rootFolder_(), 0); } finally { lock.releaseLock(); } }
-      return out_({ ok: true, v: 9, data: readData_(), files: list.videos, others: list.others });
+      return out_({ ok: true, v: 10, data: readData_(), files: list.videos, others: list.others });
     } catch (err) {
       return out_({ ok: false, error: String(err && err.message || err) });
     }
   }
   // Onglet Actu : compétitions lues sur les sites des fédérations, gardées en cache (6 h).
   if (req.action === 'cards') {
-    try { return out_(Object.assign({ ok: true, v: 9 }, cards_(!!req.force))); }
+    try { return out_(Object.assign({ ok: true, v: 10 }, cards_(!!req.force))); }
+    catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
+  }
+  if (req.action === 'stats') {
+    try { return out_(Object.assign({ ok: true, v: 10 }, stats_(!!req.force))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'actu') {
-    try { return out_(Object.assign({ ok: true, v: 9 }, actu_(req.urls || {}, !!req.force))); }
+    try { return out_(Object.assign({ ok: true, v: 10 }, actu_(req.urls || {}, !!req.force))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'share') {
@@ -84,7 +88,7 @@ function doPost(e) {
     (req.ids || []).slice(0, 50).forEach(function (id) {
       try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); done.push(id); } catch (e) {}
     });
-    return out_({ ok: true, v: 9, shared: done });
+    return out_({ ok: true, v: 10, shared: done });
   }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(60000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
@@ -92,7 +96,7 @@ function doPost(e) {
     if (req.action === 'save') {
       if (req.data) writeData_(req.data);
       const res = applyMoves_(req.moves || []);
-      return out_({ ok: true, v: 9, moved: res.moved, trashed: res.trashed });
+      return out_({ ok: true, v: 10, moved: res.moved, trashed: res.trashed });
     }
     return out_({ ok: false, error: 'Action inconnue' });
   } catch (err) {
@@ -590,6 +594,85 @@ function cards_(force) {
   return out();
 }
 
+// ---- Stats UFC : données officielles ufcstats.com, recopiées chaque semaine dans un jeu de données public (GitHub).
+const STATS_BASE = 'https://raw.githubusercontent.com/Greco1899/scrape_ufc_stats/main/';
+const STATS_FILE = 'stats-coaching.json';
+function csvRows_(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(f); f = ''; }
+    else if (ch === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (ch !== '\r') f += ch;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+function csvObjs_(text, cols) {
+  const r = csvRows_(text); const h = r[0].map(function (x) { return x.trim(); }); const idx = cols.map(function (c) { return h.indexOf(c); });
+  return r.slice(1).filter(function (x) { return x.length > 1; }).map(function (x) { const o = {}; cols.forEach(function (c, k) { o[c] = (x[idx[k]] || '').trim(); }); return o; });
+}
+const SUB_FAM = [[/rear naked/i, 'Étranglement arrière'], [/guillotine/i, 'Guillotine'], [/arm triangle|arm-triangle/i, 'Bras-tête'], [/triangle armbar/i, 'Triangle'], [/triangle/i, 'Triangle'], [/armbar/i, 'Clé de bras'], [/kimura/i, 'Kimura'], [/americana|keylock/i, 'Americana'], [/d'arce|darce/i, 'D’arce choke'], [/anaconda/i, 'Anaconda choke'], [/north.south/i, 'Étranglement nord-sud'], [/von flue/i, 'Von Flue'], [/ezekiel/i, 'Ezekiel'], [/peruvian/i, 'Peruvian necktie'], [/heel hook/i, 'Heel hook'], [/kneebar/i, 'Clé de genou'], [/ankle lock|achilles/i, 'Clé de cheville'], [/calf slicer/i, 'Calf slicer'], [/neck crank|twister|crucifix/i, 'Torsion de nuque'], [/omoplata/i, 'Omoplata'], [/gogoplata/i, 'Gogoplata'], [/inverted triangle/i, 'Triangle'], [/brabo|bulldog|choke/i, 'Autre étranglement']];
+const SUB_POS = [[/standing/i, 'Debout'], [/bottom half/i, 'Depuis la demi-garde (dessous)'], [/half guard/i, 'Depuis la demi-garde'], [/bottom guard|from guard|guard/i, 'Depuis la garde (dessous)'], [/back control/i, 'Depuis le dos'], [/mount/i, 'Depuis la montée'], [/side control/i, 'Depuis le 100 kg'], [/drop to guard|drop to ground/i, 'En tirant la garde'], [/scramble/i, 'En scramble'], [/on ground/i, 'Au sol']];
+function subFam_(d) { for (let i = 0; i < SUB_FAM.length; i++) if (SUB_FAM[i][0].test(d)) return SUB_FAM[i][1]; return 'Autre'; }
+function subPos_(d) { for (let i = 0; i < SUB_POS.length; i++) if (SUB_POS[i][0].test(d)) return SUB_POS[i][1]; return ''; }
+function koWeapon_(d) { return /flying knee|knee/i.test(d) ? 'Genou' : /elbow/i.test(d) ? 'Coude' : /kick|stomp|slam/i.test(d) ? (/slam/i.test(d) ? 'Projection' : 'Pied') : /punch/i.test(d) ? 'Poings' : ''; }
+function koTarget_(d) { return /to head|head/i.test(d) ? 'tête' : /to body|body/i.test(d) ? 'corps' : /to leg|leg/i.test(d) ? 'jambe' : ''; }
+function koWhere_(d) { return /at distance/i.test(d) ? 'À distance' : /in clinch/i.test(d) ? 'Au clinch' : /ground|mount|back control|guard|side control|half/i.test(d) ? 'Au sol' : /flying|spinning/i.test(d) ? 'À distance' : ''; }
+function ofPair_(t) { const m = String(t || '').match(/(\d+)\s+of\s+(\d+)/); return m ? [+m[1], +m[2]] : [0, 0]; }
+function top_(o, n) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n); }
+function statsCompute_(resText, fsText, evText, nowMs) {
+  const MON = { january: 0, february: 1, march: 2, april: 3, may: 4, june: 5, july: 6, august: 7, september: 8, october: 9, november: 10, december: 11 };
+  const evDate = {}; let last = 0;
+  csvObjs_(evText, ['EVENT', 'DATE']).forEach(function (e) { const m = e.DATE.match(/([A-Za-z]+)\s+(\d{1,2}),\s+(\d{4})/); if (!m || MON[m[1].toLowerCase()] === undefined) return; const t = Date.UTC(+m[3], MON[m[1].toLowerCase()], +m[2]); if (t <= nowMs) { evDate[e.EVENT] = t; if (t > last) last = t; } });
+  const PER = { an: nowMs - 365 * 864e5, cinq: nowMs - 5 * 365 * 864e5, tout: 0 };
+  const P = {}; Object.keys(PER).forEach(function (k) { P[k] = { fights: 0, ko: 0, sub: 0, dec: 0, other: 0, rounds: { '1': 0, '2': 0, '3': 0, '4-5': 0 }, subs: {}, subPos: {}, koW: {}, koWhere: {}, koTop: {}, st: { head: 0, body: 0, leg: 0, dist: 0, clinch: 0, ground: 0, landed: 0, att: 0 }, td: [0, 0], kd: 0, fsFights: {} }; });
+  csvObjs_(resText, ['EVENT', 'BOUT', 'METHOD', 'ROUND', 'DETAILS']).forEach(function (r) {
+    const t = evDate[r.EVENT]; if (t === undefined) return;
+    const m = r.METHOD, d = r.DETAILS.replace(/Technical Submission$/i, '');
+    Object.keys(PER).forEach(function (k) { if (t < PER[k]) return; const p = P[k]; p.fights++;
+      let fin = false;
+      if (/^KO|TKO/i.test(m)) { p.ko++; fin = true; const w = koWeapon_(d), g = koTarget_(d), wh = koWhere_(d); if (w) p.koW[w] = (p.koW[w] || 0) + 1; if (wh) p.koWhere[wh] = (p.koWhere[wh] || 0) + 1; if (w && wh && /doctor/i.test(m) === false) { const lab = w + (g ? (g === 'corps' ? ' au corps' : ' à la ' + g) : '') + ' · ' + wh.toLowerCase(); p.koTop[lab] = (p.koTop[lab] || 0) + 1; } }
+      else if (/^Submission/i.test(m)) { p.sub++; fin = true; const f = subFam_(d); p.subs[f] = (p.subs[f] || 0) + 1; const ps = subPos_(d) || (f === 'Étranglement arrière' ? 'Depuis le dos' : ''); if (ps) { p.subPos[f] = p.subPos[f] || {}; p.subPos[f][ps] = (p.subPos[f][ps] || 0) + 1; } }
+      else if (/^Decision/i.test(m)) p.dec++; else p.other++;
+      if (fin) { const rd = +r.ROUND; p.rounds[rd >= 4 ? '4-5' : String(rd || 1)]++; }
+    });
+  });
+  if (fsText) csvObjs_(fsText, ['EVENT', 'BOUT', 'KD', 'SIG.STR.', 'TD', 'HEAD', 'BODY', 'LEG', 'DISTANCE', 'CLINCH', 'GROUND']).forEach(function (r) {
+    const t = evDate[r.EVENT]; if (t === undefined) return;
+    const sig = ofPair_(r['SIG.STR.']), td = ofPair_(r.TD), h = ofPair_(r.HEAD)[0], b = ofPair_(r.BODY)[0], l = ofPair_(r.LEG)[0], di = ofPair_(r.DISTANCE)[0], c = ofPair_(r.CLINCH)[0], g = ofPair_(r.GROUND)[0];
+    Object.keys(PER).forEach(function (k) { if (t < PER[k]) return; const s = P[k].st; s.head += h; s.body += b; s.leg += l; s.dist += di; s.clinch += c; s.ground += g; s.landed += sig[0]; s.att += sig[1]; P[k].td[0] += td[0]; P[k].td[1] += td[1]; P[k].kd += +r.KD || 0; P[k].fsFights[r.EVENT + '|' + r.BOUT] = 1; });
+  });
+  const pct = function (a, b) { return b ? Math.round(a * 1000 / b) / 10 : 0; };
+  const out = { at: nowMs, last: last, periods: {} };
+  Object.keys(P).forEach(function (k) { const p = P[k]; const nf = Object.keys(p.fsFights).length || 1; const fin = p.ko + p.sub;
+    out.periods[k] = {
+      fights: p.fights, finishes: { ko: p.ko, sub: p.sub, dec: p.dec, other: p.other },
+      rounds: p.rounds, finTotal: fin,
+      subs: top_(p.subs, 10).map(function (x) { return { name: x[0], n: x[1], pos: top_(p.subPos[x[0]] || {}, 3) }; }),
+      koWeapon: top_(p.koW, 6), koWhere: top_(p.koWhere, 3), koTop: top_(p.koTop, 8),
+      strikes: { target: [['Tête', p.st.head], ['Corps', p.st.body], ['Jambes', p.st.leg]], where: [['À distance', p.st.dist], ['Au clinch', p.st.clinch], ['Au sol', p.st.ground]], acc: pct(p.st.landed, p.st.att), perFight: Math.round(p.st.landed / nf) },
+      td: { perFight: Math.round(p.td[0] * 10 / nf) / 10, acc: pct(p.td[0], p.td[1]) }, kdPerFight: Math.round(p.kd * 100 / nf) / 100
+    }; });
+  return out;
+}
+function stats_(force) {
+  const root = rootFolder_(); const it = root.getFilesByName(STATS_FILE); const f = it.hasNext() ? it.next() : root.createFile(STATS_FILE, '{}', 'application/json');
+  let c = {}; try { c = JSON.parse(f.getBlob().getDataAsString()) || {}; } catch (e) {}
+  if (c.at && Date.now() - c.at < 7 * 864e5 && !force) return { stats: c, source: c.source || { ok: true } };
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return { stats: c, source: c.source || { ok: true } };
+  try {
+    const prev = c.source || {};
+    try {
+      const n = statsCompute_(fetch_(STATS_BASE + 'ufc_fight_results.csv'), fetch_(STATS_BASE + 'ufc_fight_stats.csv'), fetch_(STATS_BASE + 'ufc_event_details.csv'), Date.now());
+      if (!n.periods.tout.fights) throw new Error('Aucun combat trouvé');
+      c = n; c.source = { ok: true, at: Date.now() };
+    } catch (err) { c.source = { ok: false, since: prev.ok === false ? prev.since : Date.now(), err: String(err && err.message || err) }; c.at = c.at || 0; }
+    f.setContent(JSON.stringify(c));
+  } finally { lock.releaseLock(); }
+  return { stats: c, source: c.source };
+}
+
 // À lancer à la main dans l'éditeur (Exécuter) : demande les autorisations (lire des sites, envoyer un e-mail) et affiche ce que lit chaque source.
 function testActu() {
   Object.keys(ACTU_SOURCES).forEach(function (id) {
@@ -602,5 +685,6 @@ function testActu() {
     try { const r = CARD_READERS[id](from, 4); Logger.log(CARD_ORGS[id].name + ' : ' + r.length + ' événement(s)' + (r.length ? ', prochain : ' + r[0].name + ' (' + r[0].sections.reduce(function (n, x) { return n + x.bouts.length; }, 0) + ' combats)' : '')); }
     catch (e) { Logger.log(CARD_ORGS[id].name + ' : ERREUR ' + (e && e.message || e)); }
   });
+  try { const st = stats_(true); Logger.log('Stats UFC : ' + (st.source.ok ? st.stats.periods.tout.fights + ' combats, dernier événement le ' + Utilities.formatDate(new Date(st.stats.last), 'Europe/Paris', 'dd/MM/yyyy') : 'ERREUR ' + st.source.err)); } catch (e) { Logger.log('Stats UFC : ERREUR ' + (e && e.message || e)); }
   if (false) MailApp.sendEmail('', '', '');
 }

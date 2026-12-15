@@ -82,6 +82,17 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 .badge{font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;background:var(--cb);color:var(--ct);white-space:nowrap;flex-shrink:0}
 .badge.warn{background:var(--errbg);color:var(--err)}
 .badge.soft{background:var(--s2);color:var(--mu)}
+.sbox{margin:0 16px;background:var(--s1);border-radius:16px;padding:6px 16px}
+.srow{padding:10px 0}.srow+.srow{border-top:1px solid var(--ln)}
+.srow .sl{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--tx)}
+.srow .sv{font-variant-numeric:tabular-nums;color:var(--tx);font-weight:500}
+.srow .sbar{height:8px;border-radius:4px;background:var(--s2);margin-top:8px;overflow:hidden}
+.srow .sbar i{display:block;height:100%;border-radius:4px;background:var(--ac);min-width:4px}
+.srow .ss{font-size:13px;color:var(--mu);margin-top:6px;line-height:1.4}
+.stiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:0 16px}
+.stile{background:var(--s1);border-radius:16px;padding:14px 16px}
+.stile b{display:block;font-size:26px;font-weight:400;color:var(--tx);font-variant-numeric:tabular-nums}
+.stile span{font-size:13px;color:var(--mu);line-height:1.3}
 .btn{height:48px;padding:0 24px;border-radius:999px;background:var(--ac);color:var(--on);font-size:15px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex-shrink:0}
 .btn.tonal{background:var(--cb);color:var(--ct)}
 .btn.ghost{background:transparent;color:var(--ac);border:1px solid var(--ln)}
@@ -203,7 +214,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-15.6';
+const APP_V = '2026-12-15.7';
 
 /* ================= Icônes ================= */
 const P = {
@@ -516,7 +527,7 @@ const CONN = LS.get('conn', { url: '', key: '' });
 const S = { inbox: [], driveFiles: null, online: false, syncing: false, libre: LS.get('libre', null), sel: {}, scroll: {}, lastSync: 0, err: '' };
 
 const get = (coll, id) => D[coll].find(x => x.id === id);
-const L = k => D.settings.labels[k] || ({ reglages: 'Réglages', actu: 'Actu', competitions: 'Compétitions', cartes: 'Cartes' })[k] || k;
+const L = k => D.settings.labels[k] || ({ reglages: 'Réglages', actu: 'Actu', competitions: 'Compétitions', cartes: 'Cartes', stats: 'Stats' })[k] || k;
 const domOf = id => get('domains', id);
 const catOf = id => get('cats', id);
 // Nom affiché d'une vidéo de technique : son titre s'il en a un, sinon sa position, sinon « Vidéo ».
@@ -959,7 +970,7 @@ function render() {
     else if (r[0] === 'tech') { const t = get('techniques', r[1]), i = t && get('intentions', t.intentionId); html = t && t.direct ? vBank('techniques', [t.domainId, t.typeId]) : t && i && !i.own ? vFamily(t.domainId, t.typeId, t.name) : vTech(r[1]); }
     else if (r[0] === 'famille') html = vFamily(r[1], r[2], r[3]);
     else if (r[0] === 'historique') html = vHist(r[1] || 'semaines');
-    else if (r[0] === 'actu') html = r[1] === 'cartes' ? vCards() : vActu(r[1] || 'competitions');
+    else if (r[0] === 'actu') html = r[1] === 'cartes' ? vCards() : r[1] === 'stats' ? vStats() : vActu(r[1] || 'competitions');
     else if (r[0] === 'hist-libre') html = vLibreSaved(r[1]);
     else if (r[0] === 'reglages' && r[1] === 'classement') html = vClassement(r[2], r[3]);
     else if (r[0] === 'reglages') html = vSettings();
@@ -1478,7 +1489,7 @@ async function loadCards(force) {
   } catch (e) { S.cardsErr = /inconnue/i.test(String(e.message)) ? 'Mets à jour le serveur Google' : (e.message || 'Erreur'); }
   S.cardsBusy = false; if (route()[1] === 'cartes') render();
 }
-function actuTabs(tab) { return `<div class="tabs">${['competitions', 'cartes'].map(k => `<a class="tab ${tab === k ? 'on' : ''}" href="#/actu/${k}" data-lp="label:${k}">${esc(L(k))}</a>`).join('')}</div>`; }
+function actuTabs(tab) { return `<div class="tabs">${['competitions', 'cartes', 'stats'].map(k => `<a class="tab ${tab === k ? 'on' : ''}" href="#/actu/${k}" data-lp="label:${k}">${esc(L(k))}</a>`).join('')}</div>`; }
 function vCards() {
   if (S.cards === undefined) S.cards = LS.get('cards', null);
   const a = S.cards;
@@ -1522,6 +1533,56 @@ function cardSheetBody(e) {
   if (e.announced && e.announced.length) b += `<div class="sec"><h3>Combats annoncés</h3></div><div class="list">${e.announced.map(x => bout(x, k++)).join('')}</div>`;
   if (!e.sections.length && !(e.announced || []).length) b += `<div class="empty">${e.src === 'hexagone' ? 'Carte publiée après le gala' : 'Carte non annoncée'}</div>`;
   return b;
+}
+
+/* ---------- Actu › Stats UFC ---------- */
+async function loadStats(force) {
+  if (!CONN.url || S.statsBusy) return;
+  S.statsBusy = true; if (route()[1] === 'stats') render();
+  try {
+    const j = await apiRetry('stats', { force: !!force }, 120000, 2);
+    if (j.stats) { S.stats = { stats: j.stats, source: j.source || {}, got: Date.now() }; LS.set('stats', S.stats); S.statsErr = ''; }
+    else S.statsErr = 'Mets à jour le serveur Google';
+  } catch (e) { S.statsErr = /inconnue/i.test(String(e.message)) ? 'Mets à jour le serveur Google' : (e.message || 'Erreur'); }
+  S.statsBusy = false; if (route()[1] === 'stats') render();
+}
+const STAT_P = [['an', '12 derniers mois'], ['cinq', '5 dernières années'], ['tout', 'Depuis 1993']];
+function frNum(x, d = 0) { return Number(x || 0).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+function frPct(a, b) { const v = b ? a * 100 / b : 0; return frNum(v, v < 10 && v > 0 ? 1 : 0) + ' %'; }
+// Une ligne : libellé, valeur en clair, barre à l'échelle du total (pas du maximum), détail facultatif.
+function sRow(label, n, total, sub) { const w = total ? Math.max(0, Math.min(100, n * 100 / total)) : 0;
+  return `<div class="srow"><div class="sl"><span>${esc(label)}</span><span class="sv">${frPct(n, total)}</span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div>${sub ? `<div class="ss">${esc(sub)}</div>` : ''}</div>`; }
+function sBox(title, rows) { return rows ? `<div class="sec"><h3>${esc(title)}</h3></div><div class="sbox">${rows}</div>` : ''; }
+function vStats() {
+  if (S.stats === undefined) S.stats = LS.get('stats', null);
+  const a = S.stats;
+  if (CONN.url && !S.statsBusy && !S.statsTried && (!a || Date.now() - (a.got || 0) > 24 * 3600e3)) { S.statsTried = true; setTimeout(() => loadStats(false), 0); }
+  const pk = LS.get('stats-p', 'cinq');
+  let h = `<div class="top">${mainBar(L('actu'))}${actuTabs('stats')}</div>`;
+  h += `<div class="chips scroll" style="padding-top:12px;padding-bottom:4px">${STAT_P.map(([k, t]) => `<button class="chip ${pk === k ? 'on' : ''}" data-act="statsPeriod" data-id="${k}">${t}</button>`).join('')}</div>`;
+  if (a && a.source && a.source.ok === false) h += `<div class="card warn" style="margin:12px 16px 0"><div class="t1">Stats UFC illisibles</div><div class="t2">${a.source.since ? 'Depuis le ' + fmtStamp(a.source.since).replace(/ à .*/, '') : ''}${a.source.err ? ' · ' + esc(String(a.source.err).slice(0, 120)) : ''}</div></div>`;
+  const p = a && a.stats && a.stats.periods && a.stats.periods[pk];
+  if (!p || !p.fights) h += `<div class="empty">${S.statsBusy ? 'Chargement…' : esc(S.statsErr || 'Aucune donnée')}</div>`;
+  else {
+    const F = p.finishes, fin = F.ko + F.sub;
+    h += `<div class="sec"><h3>En chiffres</h3></div><div class="stiles"><div class="stile"><b>${frNum(p.fights)}</b><span>combats</span></div><div class="stile"><b>${frPct(fin, p.fights)}</b><span>finis avant la limite</span></div><div class="stile"><b>${frPct(p.rounds['1'], fin)}</b><span>des finitions au 1er round</span></div></div>`;
+    h += sBox('Comment finissent les combats', sRow('Décision', F.dec, p.fights) + sRow('KO / TKO', F.ko, p.fights) + sRow('Soumission', F.sub, p.fights) + (F.other ? sRow('Autre (disqualification, sans décision…)', F.other, p.fights) : ''));
+    h += sBox('Soumissions qui finissent le plus', p.subs.map(x => sRow(x.name, x.n, F.sub, frNum(x.n) + ' victoire' + (x.n > 1 ? 's' : '') + (x.pos.length && !(x.pos.length === 1 && x.name === 'Étranglement arrière') ? ' · ' + x.pos.map(([l, n]) => l.replace(/^Depuis /, 'depuis ').replace(/^Au sol$/, 'au sol').replace(/^Debout$/, 'debout').replace(/^En /, 'en ') + ' ' + frPct(n, x.n)).join(', ') : ''))).join(''));
+    const kw = p.koWeapon.reduce((n, x) => n + x[1], 0), kwh = p.koWhere.reduce((n, x) => n + x[1], 0);
+    h += sBox('KO : les coups qui finissent', p.koTop.map(([l, n]) => sRow(l.charAt(0).toUpperCase() + l.slice(1), n, F.ko)).join(''));
+    h += sBox('KO : avec quoi', p.koWeapon.filter(x => x[1]).map(([l, n]) => sRow(l, n, kw)).join(''));
+    h += sBox('KO : d’où', p.koWhere.map(([l, n]) => sRow(l, n, kwh)).join(''));
+    h += sBox('Round de la finition', ['1', '2', '3', '4-5'].map(r => sRow(r === '4-5' ? 'Rounds 4 et 5' : 'Round ' + r, p.rounds[r], fin)).join(''));
+    const st = p.strikes, tt = st.target.reduce((n, x) => n + x[1], 0), tw = st.where.reduce((n, x) => n + x[1], 0);
+    h += `<div class="sec"><h3>Coups significatifs</h3></div><div class="stiles"><div class="stile"><b>${frNum(st.perFight)}</b><span>touchés par combat</span></div><div class="stile"><b>${frNum(st.acc, 1)} %</b><span>de précision</span></div><div class="stile"><b>${frNum(p.kdPerFight, 2)}</b><span>knockdowns par combat</span></div></div>`;
+    h += sBox('Où touchent les coups', st.target.map(([l, n]) => sRow(l, n, tt)).join(''));
+    h += sBox('D’où partent les coups', st.where.map(([l, n]) => sRow(l, n, tw)).join(''));
+    h += `<div class="sec"><h3>Lutte</h3></div><div class="stiles"><div class="stile"><b>${frNum(p.td.perFight, 1)}</b><span>amenées au sol par combat</span></div><div class="stile"><b>${frNum(p.td.acc, 1)} %</b><span>des tentatives réussies</span></div></div>`;
+  }
+  const last = a && a.stats && a.stats.last ? parseIso(new Date(a.stats.last).toISOString().slice(0, 10)) : null;
+  h += `<div class="small" style="text-align:center;padding:20px 16px 8px;color:var(--mu)">${S.statsBusy ? 'Mise à jour…' : `Statistiques officielles UFC (ufcstats.com)${last ? ' · jusqu’au ' + last.getDate() + ' ' + MONTHS[last.getMonth()] + ' ' + last.getFullYear() : ''}`}${S.statsErr && a && !S.statsBusy ? ' · ' + esc(S.statsErr) : ''}</div>`;
+  h += `<div style="display:flex;justify-content:center;padding-bottom:24px"><button class="btn ghost sm" data-act="statsRefresh">${ic('refresh', 18)}Actualiser</button></div>`;
+  return `<main>${h}</main>${nav('actu')}`;
 }
 /* ---------- Historique ---------- */
 function vHist(tab) {
@@ -1946,6 +2007,8 @@ const ACT = {
   actuAdd() { actuForm(); },
   cardsFilter(el) { LS.set('cards-f', el.dataset.id); render(); },
   cardsRefresh() { loadCards(true); },
+  statsPeriod(el) { LS.set('stats-p', el.dataset.id); render(); },
+  statsRefresh() { loadStats(true); },
   orgOpen(el) { const k = el.dataset.kind; openSheet({ title: ORG_TITLE[k], body: `<div style="padding:0 0 8px">${orgBody(k)}</div>` }); },
   orgToggle(el) { if (LPfired) return; const kind = el.dataset.kind, k = el.dataset.id; const c = orgCfg(kind); const i = c.off.indexOf(k);
     if (i >= 0) c.off.splice(i, 1); else if (orgOn(kind).length > 1) c.off.push(k); else { toast('Garde au moins une ' + (kind === 'feds' ? 'fédération' : 'organisation')); return; }
