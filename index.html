@@ -215,7 +215,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-15.11';
+const APP_V = '2026-12-15.12';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1367,6 +1367,7 @@ function vBank(tab, path) {
       Object.keys(groups).forEach(g => {
         h += `<div class="sec" style="padding-top:8px"><h3>${esc(g)}</h3><span class="small mu">${groups[g].length}</span></div><div class="list">${groups[g].map(f => `<button class="row" data-act="classify" data-id="${esc(f.id)}" data-nm="${esc(norm(f.name))}">${thumbHtml(f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(f.name)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`).join('')}</div>`;
       });
+      h += `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 16px 96px"><button class="btn ghost sm" data-act="refreshDrive">${S.syncing || S.loading ? '<span class="spin"></span>Mise à jour…' : ic('refresh', 18) + 'Actualiser'}</button>${S.lastSync ? `<span class="small mu">Mis à jour le ${fmtStamp(S.lastSync)}</span>` : ''}</div>`;
     }
   }
   return `<main>${h}</main>${fab}${nav('banque')}`;
@@ -2340,7 +2341,7 @@ const ACT = {
     nextInbox(fid);
     toast('Vidéo classée', 'Annuler', () => { D = JSON.parse(snap); S.inbox = inboxSnap; save(true); render(); classifyForm(fid, stSnap); });
   },
-  refreshDrive() { S.syncing = true; render(); loadServer().then(() => { S.syncing = false; render(); }); },
+  refreshDrive() { if (S.syncing) return; S.syncing = true; render(); loadServer().then(() => { S.syncing = false; render(); toast(S.err ? 'Mise à jour impossible : ' + S.err : 'Drive à jour'); }); },
   // Réglages
   connect() { const url = $('#cUrl').value.trim(), key = $('#cKey').value.trim(); if (!/^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/[^\/]+\/exec$/.test(url)) { toast(/\/dev$/.test(url) ? 'Adresse de test : prends l’URL qui finit par /exec' : 'Adresse invalide : elle doit finir par /exec'); return; } CONN.url = url; CONN.key = key; LS.set('conn', CONN); S.syncing = true; render(); loadServer().then(() => { S.syncing = false; toast(S.online ? 'Drive connecté' : 'Connexion impossible'); render(); }); },
   disconnect() { CONN.url = ''; CONN.key = ''; LS.set('conn', CONN); LS.set('drive', null); S.online = false; S.inbox = []; render(); },
@@ -2551,7 +2552,7 @@ document.addEventListener('touchstart', e => { const t = e.touches[0]; EDGE = t.
 document.addEventListener('touchend', e => { if (!EDGE) return; const t = e.changedTouches[0]; const dx = t.clientX - EDGE.x, dy = Math.abs(t.clientY - EDGE.y); if (dx > 90 && dy < 40 && Date.now() - EDGE.t < 600 && !['semaine', 'banque', 'historique', 'reglages'].includes(route()[0])) { haptic(); history.back(); } EDGE = null; }, { passive: true });
 
 window.addEventListener('hashchange', () => { closeSheet(true); render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && CONN.url && Date.now() - S.lastSync > 5 * 60 * 1000) loadServer(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && CONN.url && Date.now() - S.lastSync > 30 * 1000) loadServer(true); });
 
 /* ================= Démarrage ================= */
 if (!D.settings || !D.cats) D = Object.assign(defaultData(), D);
