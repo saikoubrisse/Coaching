@@ -28,8 +28,13 @@ function setup() {
 }
 
 /* ---------- Appli web ---------- */
-function doGet() {
-  return out_({ ok: true, app: 'Coaching', v: 10 });
+function doGet(e) {
+  // Page des élèves : seulement les séances que le coach a choisi de partager, sans clé.
+  if (e && e.parameter && e.parameter.p === 'eleves') {
+    const d = readData_() || {}; const pub = d.pub || {};
+    return out_({ ok: true, v: 11, title: pub.title || 'Séances', sessions: pub.sessions || [] });
+  }
+  return out_({ ok: true, app: 'Coaching', v: 11 });
 }
 
 function doPost(e) {
@@ -39,23 +44,23 @@ function doPost(e) {
   if (!key || req.key !== key) return out_({ ok: false, error: 'Clé incorrecte' });
   // Lecture rapide, en petites demandes : les données, puis un dossier à la fois.
   if (req.action === 'data') {
-    try { return out_({ ok: true, v: 10, data: readData_(), root: rootFolder_().getId() }); }
+    try { return out_({ ok: true, v: 11, data: readData_(), root: rootFolder_().getId() }); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'list') {
-    try { return out_(Object.assign({ ok: true, v: 10 }, listFolder_(req.folder))); }
+    try { return out_(Object.assign({ ok: true, v: 11 }, listFolder_(req.folder))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'prune') {
     const done = [];
     (req.ids || []).slice(0, 100).forEach(function (id) { try { if (pruneFolder_(id)) done.push(id); } catch (e) {} });
-    return out_({ ok: true, v: 10, pruned: done });
+    return out_({ ok: true, v: 11, pruned: done });
   }
   // Jeton temporaire (1 h) pour envoyer ou récupérer une vidéo directement depuis l'iPhone.
   if (req.action === 'token') {
     try {
       const folder = req.path && req.path.length ? ensurePath_(req.path).getId() : null;
-      return out_({ ok: true, v: 10, token: ScriptApp.getOAuthToken(), folder: folder });
+      return out_({ ok: true, v: 11, token: ScriptApp.getOAuthToken(), folder: folder });
     } catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'load') {
@@ -64,22 +69,22 @@ function doPost(e) {
       const list = listVideos_();
       const lock = LockService.getScriptLock();
       if (lock.tryLock(1000)) { try { cleanEmpty_(rootFolder_(), 0); } finally { lock.releaseLock(); } }
-      return out_({ ok: true, v: 10, data: readData_(), files: list.videos, others: list.others });
+      return out_({ ok: true, v: 11, data: readData_(), files: list.videos, others: list.others });
     } catch (err) {
       return out_({ ok: false, error: String(err && err.message || err) });
     }
   }
   // Onglet Actu : compétitions lues sur les sites des fédérations, gardées en cache (6 h).
   if (req.action === 'cards') {
-    try { return out_(Object.assign({ ok: true, v: 10 }, cards_(!!req.force))); }
+    try { return out_(Object.assign({ ok: true, v: 11 }, cards_(!!req.force))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'stats') {
-    try { return out_(Object.assign({ ok: true, v: 10 }, stats_(!!req.force))); }
+    try { return out_(Object.assign({ ok: true, v: 11 }, stats_(!!req.force))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'actu') {
-    try { return out_(Object.assign({ ok: true, v: 10 }, actu_(req.urls || {}, !!req.force))); }
+    try { return out_(Object.assign({ ok: true, v: 11 }, actu_(req.urls || {}, !!req.force))); }
     catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   }
   if (req.action === 'share') {
@@ -88,7 +93,7 @@ function doPost(e) {
     (req.ids || []).slice(0, 50).forEach(function (id) {
       try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); done.push(id); } catch (e) {}
     });
-    return out_({ ok: true, v: 10, shared: done });
+    return out_({ ok: true, v: 11, shared: done });
   }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(60000)) return out_({ ok: false, error: 'Serveur occupé, réessaie' });
@@ -96,7 +101,7 @@ function doPost(e) {
     if (req.action === 'save') {
       if (req.data) writeData_(req.data);
       const res = applyMoves_(req.moves || []);
-      return out_({ ok: true, v: 10, moved: res.moved, trashed: res.trashed });
+      return out_({ ok: true, v: 11, moved: res.moved, trashed: res.trashed });
     }
     return out_({ ok: false, error: 'Action inconnue' });
   } catch (err) {

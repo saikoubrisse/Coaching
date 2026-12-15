@@ -215,7 +215,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-15.10';
+const APP_V = '2026-12-15.11';
 
 /* ================= Icônes ================= */
 const P = {
@@ -784,7 +784,46 @@ function gaps(t) {
 }
 
 let saveT;
+/* ---------- Partage aux élèves ---------- */
+// Toutes les séances faites (semaine et libres), les plus récentes d'abord.
+function shareItems() {
+  const out = [];
+  Object.entries(D.plans).forEach(([k, p]) => { if (!p.techId || !get('techniques', p.techId)) return; const [cid, wk] = k.split('|'); const w = D.settings.week.find(x => x.catId === cid); const d = parseIso(wk); d.setDate(d.getDate() + (w ? (w.dow + 6) % 7 : 0)); out.push({ key: 'w:' + k, date: iso(d), cat: (catOf(cid) || {}).name || '', p }); });
+  (D.libres || []).forEach(l => { if (l.techId && get('techniques', l.techId)) out.push({ key: 'l:' + l.id, date: l.date, cat: (catOf(l.catId) || {}).name || 'Séance', libre: l.title || 'Séance libre', p: l }); });
+  return out.sort((a, b) => b.date.localeCompare(a.date));
+}
+function pubSession(x) {
+  const p = x.p, t = get('techniques', p.techId); const sv = p.variantId && get('variants', p.variantId);
+  const it = o => o ? { n: o.name || '', x: o.text || '' } : null;
+  return { id: x.key, date: x.date, cat: x.cat, title: t.name, path: techPath(t), videos: (sv ? [sv] : techVariants(t.id)).filter(v => v.fileId).map(v => ({ f: v.fileId, n: vLabel(v) })),
+    exercises: (p.exIds || []).map(id => get('exercises', id)).filter(Boolean).map(e => ({ n: e.name || '', x: e.text || '', f: e.fileId || '' })),
+    warmup: it(p.warmupId && get('warmups', p.warmupId)), theme: it(p.themeId && get('themes', p.themeId)) };
+}
+function buildPub() { const sh = D.shares || {}; return { title: D.settings.pubTitle || 'Les Gaulois MMA', sessions: shareItems().filter(x => sh[x.key]).map(pubSession) }; }
+function pubLink() { const m = String(CONN.url || '').match(/\/s\/([^/]+)\/exec/); return m ? new URL('eleves.html', location.href.split('#')[0]).href + '?s=' + m[1] : ''; }
+function shareToggle(key) {
+  D.shares = D.shares || {};
+  if (D.shares[key]) { delete D.shares[key]; save(); toast('Séance retirée du partage'); return; }
+  D.shares[key] = true; save();
+  const x = shareItems().find(y => y.key === key); if (x && CONN.url && (S.serverV || 1) >= 3) { const ps = pubSession(x); const ids = ps.videos.map(v => v.f).concat(ps.exercises.map(e => e.f)).filter(id => id && !SHARED.has(id)); if (ids.length) api('share', { ids }, 60000).then(j => { (j.shared || []).forEach(id => SHARED.add(id)); localStorage.setItem('ac-shared', JSON.stringify([...SHARED])); }).catch(() => {}); }
+  toast((S.serverV || 1) < 11 && CONN.url ? 'Partagée · mets à jour le serveur Google pour l’adresse des élèves' : 'Séance partagée avec les élèves');
+}
+function vEleves() {
+  const link = pubLink(), sh = D.shares || {}, items = shareItems();
+  let h = bar('Élèves', true);
+  h += `<div class="sec"><h3>Adresse pour les élèves</h3></div>`;
+  h += link ? `<div class="pad small mu" style="word-break:break-all;padding-bottom:8px">${esc(link)}</div><div class="pad" style="display:flex;gap:12px"><button class="btn" data-act="pubShare">Partager</button><button class="btn ghost" data-act="pubCopy">Copier</button><a class="btn ghost" href="${esc(link)}" target="_blank" rel="noopener">Ouvrir</a></div>`
+    : `<div class="empty">Connecte d’abord le Drive</div>`;
+  h += `<div class="field" style="padding-top:16px"><label for="pubTitle">Nom affiché</label><input id="pubTitle" data-set="pubTitle" value="${esc(D.settings.pubTitle || 'Les Gaulois MMA')}"></div>`;
+  h += `<div class="sec"><h3>Séances partagées</h3><span class="small mu">${items.filter(x => sh[x.key]).length}</span></div>`;
+  h += items.length ? `<div class="list">${items.map(x => { const on = !!sh[x.key]; const d = parseIso(x.date); const t = get('techniques', x.p.techId);
+    return `<button class="pick" data-act="shareToggle" data-id="${esc(x.key)}"><span class="check ${on ? 'on' : ''}">${on ? ic('check', 16) : ''}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;line-height:1.35">${esc(t.name)}</span><span class="small mu">${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} · ${esc(x.cat)}${x.libre ? ' · ' + esc(x.libre) : ''}</span></span></button>`; }).join('')}</div>`
+    : `<div class="empty">Aucune séance</div>`;
+  h += `<div style="height:24px"></div>`;
+  return `<main>${h}</main>${nav('reglages')}`;
+}
 function save(silent) {
+  if ((D.shares && Object.keys(D.shares).length) || D.pub) D.pub = buildPub();
   D.rev = (D.rev || 0) + 1; D.updated = Date.now(); LS.set('data', D);
   if (CONN.url) { clearTimeout(saveT); saveT = setTimeout(pushServer, 1200); }
   if (!silent) render();
@@ -1054,6 +1093,7 @@ function render() {
     else if (r[0] === 'actu') html = r[1] === 'cartes' ? vCards() : r[1] === 'stats' ? vStats() : vActu(r[1] || 'competitions');
     else if (r[0] === 'hist-libre') html = vLibreSaved(r[1]);
     else if (r[0] === 'reglages' && r[1] === 'classement') html = vClassement(r[2], r[3]);
+    else if (r[0] === 'reglages' && r[1] === 'eleves') html = vEleves();
     else if (r[0] === 'reglages') html = vSettings();
     else if (r[0] === 'recherche') html = vSearch();
     else html = vWeek();
@@ -1130,7 +1170,7 @@ function sessionBody(o) {
     <a href="#/tech/${t.id}" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
       <span class="small" style="color:var(--ac);font-weight:500">${esc(techPath(t))}</span>
       <h1 class="h1" style="font-size:26px;font-weight:500">${esc(t.name)}</h1>
-      <span class="small mu">${mode === 'semaine' ? `${esc(c.name)} · Semaine ${wn}` : esc(c ? c.name : 'Séance libre')}</span>
+      <span class="small mu">${mode === 'semaine' ? `${esc(c.name)} · Semaine ${wn}${(D.shares || {})['w:' + catId + '|' + weekKey()] ? ' · Partagée' : ''}` : esc(c ? c.name : 'Séance libre')}</span>
     </a>
     <button class="ib tone" data-act="${mode === 'semaine' ? 'newTech' : 'libreTech'}" data-cat="${catId || ''}" aria-label="${mode === 'semaine' ? 'Nouvelle technique' : 'Autre technique'}">${ic('refresh', 20)}</button>
   </div>`;
@@ -1765,6 +1805,8 @@ function vSettings() {
   <div class="field"><label for="cKey">Clé</label><input id="cKey" value="${esc(CONN.key)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <div class="field"><label for="cVkey">Clé de lecture vidéo</label><input id="cVkey" value="${esc(CONN.vkey || '')}" placeholder="AIza…" autocapitalize="off" autocorrect="off" spellcheck="false" onchange="setVkey(this.value)"></div>
   <div class="pad" style="display:flex;gap:12px;padding-top:8px"><button class="btn" data-act="connect">${CONN.url ? 'Reconnecter' : 'Connecter'}</button>${CONN.url ? `<button class="btn ghost" data-act="disconnect">Déconnecter</button>` : ''}</div>`;
+  const nSh = shareItems().filter(x => (D.shares || {})[x.key]).length;
+  h += `<div class="sec"><h3>Élèves</h3></div><div class="list"><a class="row" href="#/reglages/eleves"><span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t1">Partage des séances</span><span class="t2">${nSh ? nSh + ' séance' + (nSh > 1 ? 's' : '') + ' partagée' + (nSh > 1 ? 's' : '') : 'Aucune séance partagée'}</span></span><span class="chev">${ic('chev', 20)}</span></a></div>`;
   const offIds = Object.keys(OFF.meta), offSize = offIds.reduce((n, id) => n + (OFF.meta[id].size || 0), 0);
   h += `<div class="sec"><h3>Hors ligne</h3></div><div class="list"><div class="row"><span class="ico">${ic('offline', 20)}</span><span class="tt"><span class="t1">${offIds.length ? offIds.length + ' vidéo' + (offIds.length > 1 ? 's' : '') + ' sur l’iPhone' : 'Aucune vidéo sur l’iPhone'}</span>${offIds.length ? `<span class="t2">${frSize(offSize)}</span>` : ''}</span>${offIds.length ? `<button class="btn ghost sm" data-act="offClear">Tout retirer</button>` : ''}</div></div>`;
   h += `<div class="sec"><h3>Sauvegarde</h3></div><div class="pad" style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn ghost" data-act="exportData">Exporter</button><button class="btn ghost" data-act="importData">Importer</button></div>`;
@@ -2111,6 +2153,9 @@ const ACT = {
   actuAdd() { actuForm(); },
   cardsFilter(el) { LS.set('cards-f', el.dataset.id); render(); },
   cardsRefresh() { loadCards(true); },
+  shareToggle(el) { shareToggle(el.dataset.id); },
+  pubShare() { const u = pubLink(); if (!u) return; if (navigator.share) navigator.share({ title: D.settings.pubTitle || 'Séances', url: u }).catch(() => {}); else ACT.pubCopy(); },
+  pubCopy() { const u = pubLink(); if (!u) return; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Adresse copiée')).catch(() => prompt2('Adresse pour les élèves', u, () => {})); },
   qAdd(el) { const catId = el.dataset.cat; const c = catOf(catId); const cur = D.cycles[catId];
     pickTech('Ajouter à À venir', t => { D.queue[catId] = queueOf(catId).filter(x => x !== t.id).concat([t.id]); save(); toast('Ajoutée à À venir'); }, { domainId: c && c.domainId, exclude: queueOf(catId).concat(cur ? [cur.techId] : []) }); },
   statsPeriod(el) { LS.set('stats-p', el.dataset.id); render(); },
@@ -2199,7 +2244,7 @@ const ACT = {
   },
   ntOther() { SHEET.nt.other(); }, ntPick() { SHEET.nt.pick(); },
   ntOk() { const nt = SHEET.nt; closeSheet(); queueRemove(nt.catId, nt.prop.id); startCycle(nt.catId, nt.prop.id); if (!location.hash.startsWith('#/seance')) location.hash = '#/seance/' + nt.catId; toast('Nouvelle technique en cours'); },
-  sessMenu() { const catId = S.ctx.catId; menu(null, [{ label: 'Nouvelle technique', icon: 'refresh', fn: () => ACT.newTech({ dataset: { cat: catId } }) }, { label: 'Voir la technique', icon: 'bank', fn: () => { const p = plan(catId); if (p && p.techId) location.hash = '#/tech/' + p.techId; } }, { label: 'Arrêter cette technique', icon: 'close', red: true, fn: () => confirm2('Arrêter la technique en cours ?', 'Elle reste dans la banque et dans l’historique.', 'Arrêter', () => { delete D.cycles[catId]; delete D.plans[catId + '|' + weekKey()]; save(); }) }]); },
+  sessMenu() { const catId = S.ctx.catId; const sk = 'w:' + catId + '|' + weekKey(); const shOn = !!(D.shares || {})[sk]; menu(null, [{ label: 'Nouvelle technique', icon: 'refresh', fn: () => ACT.newTech({ dataset: { cat: catId } }) }, ...(plan(catId) && plan(catId).techId ? [{ label: shOn ? 'Ne plus partager avec les élèves' : 'Partager avec les élèves', icon: 'link', fn: () => shareToggle(sk) }] : []), { label: 'Voir la technique', icon: 'bank', fn: () => { const p = plan(catId); if (p && p.techId) location.hash = '#/tech/' + p.techId; } }, { label: 'Arrêter cette technique', icon: 'close', red: true, fn: () => confirm2('Arrêter la technique en cours ?', 'Elle reste dans la banque et dans l’historique.', 'Arrêter', () => { delete D.cycles[catId]; delete D.plans[catId + '|' + weekKey()]; save(); }) }]); },
   pickVar(el) { const p = curPlan(); if (!p) return; p.variantId = p.variantId === el.dataset.id ? null : el.dataset.id; haptic(); commitPlan(); },
   pickEx(el) { const p = curPlan(); if (!p) return; const id = el.dataset.id; p.exIds = p.exIds || []; const i = p.exIds.indexOf(id); i >= 0 ? p.exIds.splice(i, 1) : p.exIds.push(id); haptic(); commitPlan(); },
   otherWarm() { const p = curPlan(); if (!p) return; const w = proposeWarmup(S.ctx.catId, p.techId, p.warmupId); if (!w) { toast(D.warmups.length ? 'Pas d’autre idée' : 'Aucun échauffement dans la banque'); return; } p.warmupId = w.id; haptic(); commitPlan(); },
@@ -2488,6 +2533,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { S.q = t.value; $('#res').innerHTML = searchResults(norm(t.value)); return; }
+  if (t.dataset.set === 'pubTitle') { D.settings.pubTitle = t.value.trim() || 'Les Gaulois MMA'; save(true); }
   if (t.dataset.set === 'appName') { D.settings.appName = t.value.trim() || 'Coaching'; document.title = D.settings.appName; save(true); }
   if (t.dataset.fixname) { const w = D.settings.week.find(x => x.dow === +t.dataset.fixname); if (w) { w.fixed = t.value.trim() || 'Séance fixe'; save(true); } }
   if (t.dataset.fixtext) { const w = D.settings.week.find(x => x.dow === +t.dataset.fixtext); if (w) { w.text = t.value; save(true); } }
