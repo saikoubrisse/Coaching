@@ -215,7 +215,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-15.9';
+const APP_V = '2026-12-15.10';
 
 /* ================= Icônes ================= */
 const P = {
@@ -229,6 +229,7 @@ const P = {
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   down:'<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
   swap:'<path d="M4 8h13"/><path d="M14 4l4 4-4 4"/><path d="M20 16H7"/><path d="M10 12l-4 4 4 4"/>',
+  offline:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 6.5v7"/><path d="M9 10.5l3 3 3-3"/><path d="M10 18h4"/>',
   full:'<path d="M4 9V4h5"/><path d="M15 4h5v5"/><path d="M20 15v5h-5"/><path d="M9 20H4v-5"/>',
   open:'<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', note:'<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
@@ -671,6 +672,71 @@ async function downloadVideo(id) {
   } catch (e) { upBar(null); toast('Téléchargement impossible : ' + String(e.message || e)); }
   finally { UP.busy = false; }
 }
+/* ---------- Vidéos gardées sur l'iPhone (lecture sans réseau) ---------- */
+const OFF = { db: null, urls: {}, meta: LS.get('offline', {}), q: [], busy: false, done: 0 };
+function offDb() { return OFF.db || (OFF.db = new Promise((res, rej) => { const r = indexedDB.open('ac-offline', 1); r.onupgradeneeded = () => r.result.createObjectStore('v'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); }
+function offTx(mode, fn) { return offDb().then(db => new Promise((res, rej) => { const tx = db.transaction('v', mode); const rq = fn(tx.objectStore('v')); tx.oncomplete = () => res(rq && rq.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('Espace insuffisant')); })); }
+async function offInit() {
+  const ids = Object.keys(OFF.meta); if (!ids.length || !window.indexedDB) return;
+  let gone = false;
+  for (const id of ids) { try { const b = await offTx('readonly', st => st.get(id)); if (b) OFF.urls[id] = URL.createObjectURL(b); else { delete OFF.meta[id]; gone = true; } } catch (e) {} }
+  if (gone) LS.set('offline', OFF.meta);
+  if (Object.keys(OFF.urls).length && !SHEET) render();
+}
+async function fetchVideo(id, onProg) {
+  let r = null;
+  if (CONN.vkey) {
+    if (!SHARED.has(id) && CONN.url && (S.serverV || 1) >= 3) { try { await api('share', { ids: [id] }, 60000); SHARED.add(id); localStorage.setItem('ac-shared', JSON.stringify([...SHARED])); } catch (e) {} }
+    r = await fetch(rawUrl(id)).catch(() => null);
+  }
+  if (!r || !r.ok) {
+    if (!CONN.url || (S.serverV || 1) < 5) throw new Error(CONN.vkey ? 'Google refuse le fichier' : 'Mets d’abord à jour le serveur Google');
+    const t = await apiRetry('token', {}, 60000, 1);
+    r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, { headers: { Authorization: 'Bearer ' + t.token } });
+  }
+  if (!r.ok) throw new Error('Google refuse le fichier');
+  const total = +r.headers.get('content-length') || 0; const parts = []; let got = 0;
+  if (r.body && r.body.getReader) { const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProg(got, total); } }
+  else { const b = await r.blob(); parts.push(b); }
+  return new Blob(parts, { type: r.headers.get('content-type') || 'video/mp4' });
+}
+function offProg(pct) { if (UP.busy) return; const n = OFF.q.length + OFF.done; upBar(`Hors ligne · ${Math.min(OFF.done + 1, n)} sur ${n}${pct != null ? ' · ' + Math.round(pct * 100) + ' %' : ''}`, pct); }
+// Ajoute des vidéos à garder sur l'iPhone ; auto = vidéos de la semaine (retirées quand la semaine change).
+function offAdd(ids, auto) {
+  ids = [...new Set(ids.filter(Boolean))];
+  ids.forEach(id => { if (OFF.meta[id]) { if (!auto && OFF.meta[id].auto) { OFF.meta[id].auto = false; LS.set('offline', OFF.meta); } } else if (!OFF.q.some(x => x.id === id)) OFF.q.push({ id, auto: !!auto }); });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if (!OFF.busy) offRun();
+}
+async function offRun() {
+  if (!OFF.q.length) return;
+  OFF.busy = true; OFF.done = 0; let ok = 0, err = '';
+  while (OFF.q.length) {
+    const it = OFF.q[0]; offProg(0);
+    try {
+      const b = await fetchVideo(it.id, (g, t) => offProg(t ? g / t : null));
+      await offTx('readwrite', st => st.put(b, it.id));
+      OFF.meta[it.id] = { size: b.size, at: Date.now(), auto: it.auto }; LS.set('offline', OFF.meta);
+      OFF.urls[it.id] = URL.createObjectURL(b); ok++;
+    } catch (e) { err = /quota|espace|space/i.test(String(e && (e.name + e.message))) ? 'Plus assez d’espace sur l’iPhone' : String(e && e.message || e); if (/espace/i.test(err)) { OFF.q = []; break; } }
+    OFF.q.shift(); OFF.done++;
+  }
+  OFF.busy = false; if (!UP.busy) upBar(null);
+  toast(err ? (ok ? ok + ' vidéo' + (ok > 1 ? 's' : '') + ' gardée' + (ok > 1 ? 's' : '') + ' · ' : '') + err : ok + ' vidéo' + (ok > 1 ? 's' : '') + ' sur l’iPhone');
+  if (!SHEET) render();
+}
+async function offDel(ids) {
+  for (const id of ids) { try { await offTx('readwrite', st => st.delete(id)); } catch (e) {} if (OFF.urls[id]) URL.revokeObjectURL(OFF.urls[id]); delete OFF.urls[id]; delete OFF.meta[id]; }
+  LS.set('offline', OFF.meta);
+}
+// Vidéos de la semaine : celles des techniques en cours et de leurs exercices.
+function weekFiles() {
+  const out = [];
+  D.settings.week.filter(w => w.catId).forEach(w => { const cy = D.cycles[w.catId]; if (!cy || !get('techniques', cy.techId)) return;
+    techVariants(cy.techId).forEach(v => out.push(v.fileId)); techExercises(cy.techId).forEach(e => out.push(e.fileId)); });
+  return [...new Set(out.filter(Boolean))];
+}
+const frSize = b => b >= 1e9 ? frNum(b / 1e9, 1) + ' Go' : frNum(Math.max(1, Math.round(b / 1e6))) + ' Mo';
 // Lecteur natif de l'iPhone (lumineux, plein écran) ; si Google refuse le fichier, lecteur Drive à la place.
 function vidFail(v) {
   const id = v.dataset.vid;
@@ -684,12 +750,13 @@ function vidFail(v) {
   v.replaceWith(f);
 }
 function vidFrame(id, cls, style) {
+  if (OFF.urls[id]) return `<video class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${OFF.urls[id]}" controls playsinline preload="auto"></video>`;
   ensureShared(id);
   // Sans clé de lecture vidéo, le lecteur Drive (le seul que Google sert sans clé).
   if (!CONN.vkey) return `<iframe class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${previewUrl(id)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   return `<video class="vid${cls && cls !== 'vid' ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''} data-vid="${esc(id)}" src="${rawUrl(id)}" poster="${thumbUrl(id)}" controls playsinline preload="auto" onerror="vidFail(this)"></video>`;
 }
-const driveLink = id => `<div class="vlinks"><button class="drlink" data-act="fullVid" data-id="${esc(id)}" style="background:none;border:0">${ic('full', 18)}Plein écran</button><button class="drlink" data-act="vidToPhotos" data-id="${esc(id)}" style="background:none;border:0">${ic('down', 18)}Photos</button><button class="drlink" data-act="vidReplace" data-id="${esc(id)}" style="background:none;border:0">${ic('swap', 18)}Remplacer</button>` + driveLink0(id) + '</div>';
+const driveLink = id => `<div class="vlinks"><button class="drlink" data-act="fullVid" data-id="${esc(id)}" style="background:none;border:0">${ic('full', 18)}Plein écran</button><button class="drlink" data-act="vidToPhotos" data-id="${esc(id)}" style="background:none;border:0">${ic('down', 18)}Photos</button><button class="drlink" data-act="vidReplace" data-id="${esc(id)}" style="background:none;border:0">${ic('swap', 18)}Remplacer</button><button class="drlink" data-act="vidOff" data-id="${esc(id)}" style="background:none;border:0">${ic(OFF.meta[id] ? 'check' : 'offline', 18)}Hors ligne</button>` + driveLink0(id) + '</div>';
 const driveLink0 = id => `<a class="drlink" href="${driveUrl(id)}" target="_blank" rel="noopener">${ic('open', 18)}Drive</a>`;
 const thumbHtml = (fileId, cls = 'thumb', size = 16) => fileId ? `<span class="${cls}"><img src="${thumbUrl(fileId)}" alt="" loading="lazy" onerror="this.remove()">${PLAY(size)}</span>` : '';
 const ARMES = [['poings', 'Poings'], ['pieds-poings', 'Pieds-poings'], ['mma', 'Spécifique MMA']];
@@ -1035,6 +1102,8 @@ function vWeek() {
     }
   });
   h += `</div>`;
+  const wf = weekFiles(); if (wf.length) { const have = wf.filter(id => OFF.meta[id]).length;
+    h += `<div class="pad" style="padding-top:16px;padding-bottom:24px"><button class="btn ghost full" data-act="offWeek">${ic(have === wf.length ? 'check' : 'offline', 18)}${have === wf.length ? 'Vidéos de la semaine sur l’iPhone' : 'Garder les vidéos de la semaine'}</button></div>`; }
   return `<main>${h}</main>${nav('semaine')}`;
 }
 
@@ -1696,6 +1765,8 @@ function vSettings() {
   <div class="field"><label for="cKey">Clé</label><input id="cKey" value="${esc(CONN.key)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <div class="field"><label for="cVkey">Clé de lecture vidéo</label><input id="cVkey" value="${esc(CONN.vkey || '')}" placeholder="AIza…" autocapitalize="off" autocorrect="off" spellcheck="false" onchange="setVkey(this.value)"></div>
   <div class="pad" style="display:flex;gap:12px;padding-top:8px"><button class="btn" data-act="connect">${CONN.url ? 'Reconnecter' : 'Connecter'}</button>${CONN.url ? `<button class="btn ghost" data-act="disconnect">Déconnecter</button>` : ''}</div>`;
+  const offIds = Object.keys(OFF.meta), offSize = offIds.reduce((n, id) => n + (OFF.meta[id].size || 0), 0);
+  h += `<div class="sec"><h3>Hors ligne</h3></div><div class="list"><div class="row"><span class="ico">${ic('offline', 20)}</span><span class="tt"><span class="t1">${offIds.length ? offIds.length + ' vidéo' + (offIds.length > 1 ? 's' : '') + ' sur l’iPhone' : 'Aucune vidéo sur l’iPhone'}</span>${offIds.length ? `<span class="t2">${frSize(offSize)}</span>` : ''}</span>${offIds.length ? `<button class="btn ghost sm" data-act="offClear">Tout retirer</button>` : ''}</div></div>`;
   h += `<div class="sec"><h3>Sauvegarde</h3></div><div class="pad" style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn ghost" data-act="exportData">Exporter</button><button class="btn ghost" data-act="importData">Importer</button></div>`;
   h += `<div class="pad xs mu" style="padding-top:32px;padding-bottom:24px;text-align:center">${esc(D.settings.appName)} · version ${APP_V}</div>`;
   return `<main>${h}</main>${nav('reglages')}`;
@@ -2083,6 +2154,15 @@ const ACT = {
     inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) replaceVideo(old, f); };
     inp.click();
   },
+  vidOff(el) { const id = el.dataset.id;
+    if (OFF.meta[id]) { menu('Vidéo sur l’iPhone', [{ label: 'Retirer de l’iPhone', icon: 'close', red: true, fn: () => offDel([id]).then(() => { toast('Vidéo retirée de l’iPhone'); if (SHEET && SHEET.rebuild) SHEET.rebuild(); else render(); }) }]); return; }
+    if (OFF.q.some(x => x.id === id)) { toast('Déjà en cours'); return; }
+    offAdd([id], false); el.innerHTML = ic('offline', 18) + 'En cours…'; },
+  offWeek() { const wf = weekFiles(); const old = Object.keys(OFF.meta).filter(id => OFF.meta[id].auto && !wf.includes(id));
+    if (old.length) offDel(old);
+    const todo = wf.filter(id => !OFF.meta[id]); if (!todo.length) { toast('Vidéos de la semaine sur l’iPhone'); return; }
+    offAdd(todo, true); },
+  offClear() { confirm2('Retirer toutes les vidéos de l’iPhone ?', 'Elles restent dans le Drive.', 'Retirer', () => offDel(Object.keys(OFF.meta)).then(() => { toast('Vidéos retirées de l’iPhone'); render(); })); },
   vidToPhotos(el) { if (!needV5()) return; downloadVideo(el.dataset.id); },
   vidShare() {
     const f = UP.file; if (!f) return;
@@ -2436,6 +2516,7 @@ if (CONN.url) {
   loadServer(true);
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+offInit().catch(() => {});
 // Nouvelle version : vérifiée au retour dans l'appli et toutes les 5 minutes.
 async function checkUpdate() { try { const r = await fetch('index.html?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/const APP_V = '([^']+)'/); if (m && m[1] !== APP_V && !SHEET) location.reload(); } catch (e) {} }
 setInterval(checkUpdate, 5 * 60 * 1000);
