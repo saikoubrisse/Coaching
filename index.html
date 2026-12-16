@@ -215,7 +215,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-15.12';
+const APP_V = '2026-12-16.1';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1360,14 +1360,14 @@ function vBank(tab, path) {
     else {
       const groups = inboxGroups();
       const dirty = S.inbox.some(f => JSON.stringify(f.path) !== JSON.stringify([INBOX]) && !D.parked[f.id]) || (S.others || []).some(AUTO.isAlias);
-      h += `<div style="display:flex;align-items:center;gap:8px;padding:12px 8px 0 16px">${dirty ? `<button class="btn tonal" data-act="autoOpen" style="height:40px">${ic('refresh', 18)}Nettoyer le Drive</button>` : `<button class="btn tonal" data-act="classify" data-id="${esc(inboxOrder()[0].id)}" style="height:40px">${ic('video', 18)}Tout passer en revue</button>`}<span style="flex:1"></span><button class="ib" data-act="refreshDrive" aria-label="Actualiser">${ic('refresh', 22)}</button></div>`;
+      h += `<div style="display:flex;align-items:center;gap:8px;padding:12px 16px 0 16px">${dirty ? `<button class="btn tonal" data-act="autoOpen" style="height:40px">${ic('refresh', 18)}Nettoyer le Drive</button>` : `<button class="btn tonal" data-act="classify" data-id="${esc(inboxOrder()[0].id)}" style="height:40px">${ic('video', 18)}Tout passer en revue</button>`}<span style="flex:1"></span><button class="btn ghost" data-act="refreshDrive" style="height:40px;padding:0 16px">${S.syncing || S.loading ? '<span class="spin" style="width:16px;height:16px"></span>' : ic('refresh', 18)}Actualiser</button></div>`;
       const ms = localStorage.getItem('ac-insort') || 'recent';
       h += `<div style="padding:12px 16px 0"><input id="inQ" type="search" placeholder="Rechercher une vidéo" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="filterInbox(this.value)" style="width:100%;height:44px;border-radius:22px;border:1px solid var(--ln);background:var(--s1);color:var(--tx);padding:0 18px;font-size:16px"></div>`;
       h += `<div class="chips" style="padding:12px 16px 0">${IN_SORTS.map(([k, l]) => `<button class="chip ${ms === k ? 'on' : ''}" data-act="inSort" data-v="${k}">${l}</button>`).join('')}</div>`;
       Object.keys(groups).forEach(g => {
         h += `<div class="sec" style="padding-top:8px"><h3>${esc(g)}</h3><span class="small mu">${groups[g].length}</span></div><div class="list">${groups[g].map(f => `<button class="row" data-act="classify" data-id="${esc(f.id)}" data-nm="${esc(norm(f.name))}">${thumbHtml(f.id) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(f.name)}</span></span><span class="chev">${ic('chev', 20)}</span></button>`).join('')}</div>`;
       });
-      h += `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 16px 96px"><button class="btn ghost sm" data-act="refreshDrive">${S.syncing || S.loading ? '<span class="spin"></span>Mise à jour…' : ic('refresh', 18) + 'Actualiser'}</button>${S.lastSync ? `<span class="small mu">Mis à jour le ${fmtStamp(S.lastSync)}</span>` : ''}</div>`;
+      h += `<div style="height:96px"></div>`;
     }
   }
   return `<main>${h}</main>${fab}${nav('banque')}`;
