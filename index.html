@@ -218,7 +218,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-16.2';
+const APP_V = '2026-12-17.1';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1048,6 +1048,9 @@ function blkRemove(bid, id) { const x = blkCtx(bid); if (!x) return; const befor
 function blkOther(bid, id) { const x = blkCtx(bid); if (!x) return; const cur = blockIds(x.p, x.b, x.fl); const n = proposeBlock(S.ctx.catId || x.p.catId, x.b, x.p, cur);
   if (!n) { toast(D[blockColl(x.b.src)].length ? 'Pas d’autre idée' : 'Rien dans la banque ' + BLOCK_SRC[x.b.src]()); return; }
   setBlock(x.p, x.b, x.fl, id ? cur.map(y => y === id ? n.id : y) : cur.concat([n.id])); haptic(); commitPlan(); }
+// Créer un échauffement ou un thème depuis la séance : il est rangé dans la banque et ajouté au bloc.
+function blkNew(bid) { const x = blkCtx(bid); if (!x) return; const kind = x.b.src === 'warmups' ? 'warm' : 'theme'; const c = catOf(S.ctx.catId || x.p.catId);
+  textItemForm(kind, null, null, F => { if (c) F.v.domainId = c.domainId; F.after = it => setBlock(x.p, x.b, x.fl, blockIds(x.p, x.b, x.fl).concat([it.id])); }); }
 function blkMenu(bid, id) { const x = blkCtx(bid); if (!x) return; const it = get(blockColl(x.b.src), id);
   menu(itemLabel(it) || null, [{ label: 'Autre idée', icon: 'refresh', fn: () => blkOther(bid, id) }, { label: 'Retirer de la séance', icon: 'close', red: true, fn: () => blkRemove(bid, id) }]); }
 // Réglages › Déroulé des séances
@@ -1940,10 +1943,10 @@ function pickTech(title, onPick, opt = {}) { // opt.onCancel
     return L0.sort(byName).slice(0, 80).map(t => `<button class="row" data-act="pickT" data-id="${t.id}"><span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${esc(techPath(t))}</span></span></button>`).join('') || `<div class="empty">Aucune technique</div>`; };
   openSheet({ title, body: `<div class="field" style="padding-top:0"><input id="ptq" placeholder="Rechercher" autocomplete="off"></div><div class="list" id="ptl">${list('')}</div>`, onPickT: onPick, onClose: opt.onCancel, onOpen: l => { l.querySelector('#ptq').addEventListener('input', e => { l.querySelector('#ptl').innerHTML = list(e.target.value); }); } });
 }
-function pickMany(title, all, selected, onDone, labelFn, onCancel) {
+function pickMany(title, all, selected, onDone, labelFn, onCancel, top) {
   const sel = new Set(selected || []);
   const draw = () => all.map(x => `<button class="pick" data-act="pmToggle" data-id="${x.id}"><span class="check ${sel.has(x.id) ? 'on' : ''}">${sel.has(x.id) ? ic('check', 16) : ''}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">${labelFn(x)}</span></button>`).join('') || `<div class="empty">Aucun élément</div>`;
-  openSheet({ title, body: `<div class="list" id="pml">${draw()}</div>`, foot: `<button class="btn" data-act="pmDone">Valider</button>`, pm: { sel, draw, onDone }, onClose: onCancel });
+  openSheet({ title, body: `${top || ''}<div class="list" id="pml">${draw()}</div>`, foot: `<button class="btn" data-act="pmDone">Valider</button>`, pm: { sel, draw, onDone }, onClose: onCancel });
 }
 
 /* ---------- Formulaires ---------- */
@@ -1976,12 +1979,13 @@ function exerciseForm(e, preset, F) {
     <div class="field"><label>Vidéo</label>${v.fileId ? vidBox(v.fileId) + `<div style="display:flex;gap:8px"><button class="btn ghost" data-act="fFile" style="height:40px">Changer</button><button class="btn ghost" data-act="fNoFile" style="height:40px">Retirer</button></div>` : `<button class="btn ghost" data-act="fFile" style="align-self:flex-start;height:40px">${ic('video', 18)}Choisir une vidéo</button>`}</div>`,
     foot: `${delBtn(F)}<button class="btn" data-act="formOk">Enregistrer</button>` });
 }
-function textItemForm(kind, e, F) {
+function textItemForm(kind, e, F, init) {
   const lab = kind === 'warm' ? L('echauffements').replace(/s$/, '') : L('themes').replace(/s$/, '');
   if (!F) {
     const isNew = !e; const item = e || { id: uid(), name: '', text: '', domainId: '', techIds: [], exIds: [] };
     F = { kind, coll: kind === 'warm' ? 'warmups' : 'themes', item, isNew, v: { name: item.name || '', text: item.text || '', domainId: item.domainId || '', techIds: (item.techIds || []).slice(), exIds: (item.exIds || []).slice() } };
     F.commit = () => { const name = F.v.name.trim(), text = F.v.text.trim(); if (!name && !text) return false; Object.assign(F.item, { name, text, domainId: F.v.domainId, techIds: F.v.techIds, exIds: F.v.exIds }); return true; };
+    if (init) init(F);
   }
   const v = F.v;
   const linkField = kind === 'warm'
@@ -2210,8 +2214,12 @@ const ACT = {
   cardsRefresh() { loadCards(true); },
   shareToggle(el) { shareToggle(el.dataset.id); },
   blkAdd(el) { const x = blkCtx(el.dataset.b); if (!x) return; const coll = blockColl(x.b.src); const cur = blockIds(x.p, x.b, x.fl);
+    const tk = x.b.src === 'warmups' ? 'warm' : x.b.src === 'themes' ? 'theme' : null;
+    if (tk && !D[coll].length) { blkNew(el.dataset.b); return; }
+    const top = tk ? `<div class="list" style="margin-bottom:8px"><button class="row" data-act="blkNew" data-b="${x.b.id}"><span class="ico" style="color:var(--ac)">${ic('plus', 20)}</span><span class="tt"><span class="t1" style="color:var(--ac)">${tk === 'warm' ? 'Nouvel ' + L('echauffements').replace(/s$/, '').toLowerCase() : 'Nouveau ' + L('themes').replace(/s$/, '').toLowerCase()}</span></span></button></div>` : '';
     pickMany(x.b.name, D[coll].slice().sort((a, b) => itemLabel(a).localeCompare(itemLabel(b), 'fr')), cur, ids => { setBlock(x.p, x.b, x.fl, cur.filter(y => ids.includes(y)).concat(ids.filter(y => !cur.includes(y)))); closeSheet(); commitPlan(); },
-      o => `${o.name ? `<span style="font-size:16px">${esc(o.name)}</span>` : ''}${o.text ? `<span class="small mu" style="line-height:1.4">${esc(o.text)}</span>` : ''}`); },
+      o => `${o.name ? `<span style="font-size:16px">${esc(o.name)}</span>` : ''}${o.text ? `<span class="small mu" style="line-height:1.4">${esc(o.text)}</span>` : ''}`, null, top); },
+  blkNew(el) { closeSheet(true); blkNew(el.dataset.b); },
   blkOther(el) { blkOther(el.dataset.b, el.dataset.id); },
   flowMenu(el) { flowMenu(el.dataset.id); },
   flowAdd(el) { const cid = el.dataset.cat; prompt2('Nouveau bloc', '', v => { const fl = flowOf(cid); if (fl.some(b => norm(b.name) === norm(v))) { toast('Ce bloc existe déjà'); return; }
@@ -2374,7 +2382,7 @@ const ACT = {
   'edit-theme'(el) { textItemForm('theme', get('themes', el.dataset.id)); },
   fTechs() { readForm(); const F = SHEET.form, rb = SHEET.rebuild; pickMany('Techniques reliées', D.techniques.slice().sort(byName), F.v.techIds, ids => { F.v.techIds = ids; rb(); }, t => `<span style="font-size:16px">${esc(t.name)}</span><span class="small mu">${esc(techPath(t))}</span>`, rb); },
   fExs() { readForm(); const F = SHEET.form, rb = SHEET.rebuild; pickMany('Exercices reliés', D.exercises.slice().sort(byName), F.v.exIds, ids => { F.v.exIds = ids; rb(); }, e => `<span style="font-size:16px">${esc(e.name)}</span>`, rb); },
-  formOk() { readForm(); const F = SHEET.form; if (F.commit() === false) { const n = $('#fName'); if (n) n.focus(); return; } if (F.isNew && F.coll && !D[F.coll].includes(F.item)) D[F.coll].push(F.item); closeSheet(); save(); toast('Enregistré'); },
+  formOk() { readForm(); const F = SHEET.form; if (F.commit() === false) { const n = $('#fName'); if (n) n.focus(); return; } if (F.isNew && F.coll && !D[F.coll].includes(F.item)) D[F.coll].push(F.item); closeSheet(); if (F.after) F.after(F.item); save(); toast('Enregistré'); },
   delCurrent() { const F = SHEET.form; closeSheet(); removeItem(F.kind, F.item.id, F.coll); },
   classify(el) { classifyForm(el.dataset.id); },
   autoToggle(el) { const A = S.auto; if (!A) return; const it = el.dataset.k === 'a' ? A.aliases[+el.dataset.i] : A.items[+el.dataset.i]; if (!it) return; it.on = !it.on; haptic(); render(); },
