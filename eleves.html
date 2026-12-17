@@ -33,6 +33,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .chips::-webkit-scrollbar{display:none}
 .chip{flex-shrink:0;height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--ln);font-size:14px;font-weight:500;white-space:nowrap}
 .chip.on{background:var(--cb);color:var(--ct);border-color:transparent}
+.blk{padding:24px 20px 0;margin-top:12px;border-top:1px solid var(--ln)}.blk h2{margin:0;font-size:20px;font-weight:500}
 .sec{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 8px}
 .sec h3{margin:0;font-size:14px;font-weight:500;color:var(--ac)}
 .row{display:flex;align-items:center;gap:16px;min-height:72px;padding:10px 20px;width:100%;text-align:left}
@@ -121,9 +122,14 @@ function vSession(id) {
   if (!s) return h + `<div class="empty">${BUSY ? 'Chargement…' : 'Séance introuvable'}</div>`;
   const d = parse(s.date);
   h += `<div class="head">${s.path ? `<span class="p">${esc(s.path)}</span>` : ''}<h2>${esc(s.title)}</h2><span class="m">${esc(s.cat)} · ${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}</span></div>`;
-  if (s.videos && s.videos.length) { h += `<div class="sec"><h3>Vidéos</h3></div>`; s.videos.forEach(v => { h += vidBox(v.f, v.n, ''); }); }
-  if (s.exercises && s.exercises.length) { h += `<div class="sec"><h3>Exercices</h3></div>`; s.exercises.forEach(e => { h += e.f ? vidBox(e.f, e.n, e.x) : `<div class="card"><div class="t1">${esc(e.n)}</div>${e.x ? `<div class="t2">${esc(e.x)}</div>` : ''}</div>`; }); }
   const txt = (label, o) => o && (o.n || o.x) ? `<div class="sec"><h3>${label}</h3></div><div class="card">${o.n ? `<div class="t1">${esc(o.n)}</div>` : ''}${o.x ? `<div class="t2">${esc(o.x)}</div>` : ''}</div>` : '';
+  const techPart = () => { let t = '';
+  if (s.videos && s.videos.length) { t += `<div class="sec"><h3>Vidéos</h3></div>`; s.videos.forEach(v => { t += vidBox(v.f, v.n, ''); }); }
+  if (s.exercises && s.exercises.length) { t += `<div class="sec"><h3>Exercices</h3></div>`; s.exercises.forEach(e => { t += e.f ? vidBox(e.f, e.n, e.x) : `<div class="card"><div class="t1">${esc(e.n)}</div>${e.x ? `<div class="t2">${esc(e.x)}</div>` : ''}</div>`; }); }
+    return t; };
+  const card = o => o.f ? vidBox(o.f, o.n, o.x) : `<div class="card">${o.n ? `<div class="t1">${esc(o.n)}</div>` : ''}${o.x ? `<div class="t2">${esc(o.x)}</div>` : ''}</div>`;
+  if (s.blocks && s.blocks.length) { s.blocks.forEach(b => { if (b.tech) { const t = techPart(); if (t) h += `<div class="blk"><h2>${esc(b.name)}</h2></div>` + t; } else if (b.items && b.items.length) h += `<div class="blk"><h2>${esc(b.name)}</h2></div>` + b.items.map(card).join(''); }); return h; }
+  h += techPart();
   h += txt('Échauffement', s.warmup) + txt('Thème', s.theme);
   return h;
 }
