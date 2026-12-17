@@ -218,7 +218,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-17.3';
+const APP_V = '2026-12-17.4';
 
 /* ================= Icônes ================= */
 const P = {
@@ -2008,9 +2008,9 @@ function textItemForm(kind, e, F, init) {
     ? `<div class="field"><label>Techniques reliées (facultatif)</label><div class="chips">${techChips(v.techIds)}</div><button class="btn ghost" data-act="fTechs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`
     : !EXO ? '' : `<div class="field"><label>Exercices reliés (facultatif)</label><div class="chips">${exChips(v.exIds)}</div><button class="btn ghost" data-act="fExs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`;
   openSheet({ title: F.isNew ? (kind === 'warm' ? 'Nouvel ' : 'Nouveau ') + lab.toLowerCase() : lab, form: F, rebuild: () => textItemForm(kind, null, F),
-    body: `<div class="field"><label for="fName">Titre</label><input id="fName" value="${esc(v.name)}" ${F.isNew && !v.name ? 'autofocus' : ''}></div>
-    <div class="field"><label for="fText">Contenu</label><textarea id="fText" rows="5">${esc(v.text)}</textarea></div>
-    <div class="field"><label for="fDom">Catégorie</label>${domainSelect('fDom', v.domainId, true)}</div>${linkField}`,
+    body: `<div class="field"><label for="fDom">Catégorie</label>${domainSelect('fDom', v.domainId, true)}</div>
+    <div class="field"><label for="fName">Titre</label><input id="fName" value="${esc(v.name)}" ${F.isNew && !v.name ? 'autofocus' : ''}></div>
+    ${v.text ? `<div class="field"><label for="fText">Contenu</label><textarea id="fText" rows="4">${esc(v.text)}</textarea></div>` : ''}${linkField}`,
     foot: `${delBtn(F)}<button class="btn" data-act="formOk">Enregistrer</button>` });
 }
 function variantForm(techId, e, F) {
