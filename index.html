@@ -218,7 +218,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-17.1';
+const APP_V = '2026-12-17.2';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1014,7 +1014,8 @@ function proposeTech(catId, armes, exclude, fresh) {
   return rnd(pool).t;
 }
 /* ---------- Déroulé des séances : blocs dans l'ordre (Échauffement, Corps de séance, Thème…) ---------- */
-const BLOCK_SRC = { warmups: () => L('echauffements'), tech: () => 'Technique, vidéos et exercices', themes: () => L('themes'), exercises: () => L('exercices') };
+const EXO = false; // Exercices retirés de l'appli : il range tout dans les techniques.
+const BLOCK_SRC = { warmups: () => L('echauffements'), tech: () => 'Technique et vidéos', themes: () => L('themes'), exercises: () => L('exercices') };
 const blockColl = src => ({ warmups: 'warmups', themes: 'themes', exercises: 'exercises' })[src] || null;
 const defaultFlow = catId => [{ id: catId + '-b1', name: 'Échauffement', src: 'warmups' }, { id: catId + '-b2', name: 'Corps de séance', src: 'tech' }, { id: catId + '-b3', name: 'Thème', src: 'themes' }];
 function flowOf(catId) { if (!catId) return defaultFlow('x'); D.settings.flows = D.settings.flows || {}; if (!D.settings.flows[catId]) D.settings.flows[catId] = defaultFlow(catId); return D.settings.flows[catId]; }
@@ -1062,7 +1063,7 @@ function vFlows() {
   return `<main>${h}</main>${nav('reglages')}`;
 }
 function flowFind(key) { const [cid, bid] = String(key).split('~'); const fl = flowOf(cid); return { cid, fl, b: fl.find(x => x.id === bid) }; }
-const SRC_CHOICES = ['warmups', 'exercises', 'themes'];
+const SRC_CHOICES = ['warmups', 'themes'];
 function flowDel(key) { const { fl, b } = flowFind(key); if (!b) return; if (b.src === 'tech') { toast('Le bloc de la technique reste dans la séance'); render(); return; }
   const i = fl.indexOf(b); fl.splice(i, 1); save(); toast('Bloc supprimé', 'Annuler', () => { fl.splice(i, 0, b); save(); }); }
 function flowMenu(key) { const { fl, b } = flowFind(key); if (!b) return;
@@ -1189,7 +1190,7 @@ function vWeek() {
       const p = plan(c.id); const v = p && p.variantId && get('variants', p.variantId);
       const exs = p ? (p.exIds || []).map(id => get('exercises', id)).filter(Boolean) : [];
       const fl = flowOf(c.id);
-      const kvs = fl.map(b => b.src === 'tech' ? `<div class="kv"><span class="k">Vidéo</span><span>${v ? esc(vLabel(v)) : '<span class="mu">À choisir</span>'}</span></div><div class="kv"><span class="k">${esc(L('exercices'))}</span><span>${exs.length ? esc(exs.map(e => e.name).join(' · ')) : '<span class="mu">À choisir</span>'}</span></div>`
+      const kvs = fl.map(b => b.src === 'tech' ? `<div class="kv"><span class="k">Vidéo</span><span>${v ? esc(vLabel(v)) : '<span class="mu">À choisir</span>'}</span></div>${EXO ? `<div class="kv"><span class="k">${esc(L('exercices'))}</span><span>${exs.length ? esc(exs.map(e => e.name).join(' · ')) : '<span class="mu">À choisir</span>'}</span></div>` : ''}`
         : `<div class="kv"><span class="k">${esc(b.name)}</span><span>${(() => { const n = blockIds(p, b, fl).map(id => itemLabel(get(blockColl(b.src), id))).filter(Boolean); return n.length ? esc(n.join(' · ')) : '<span class="mu">Aucun</span>'; })()}</span></div>`).join('');
       h += `<div class="today">
         <div style="display:flex;align-items:center;gap:12px"><span class="badge">${DAYS3[w.dow]} · Aujourd’hui</span><span style="flex:1"></span>${t ? `<span class="small mu">Semaine ${wn}</span>` : ''}</div>
@@ -1243,12 +1244,14 @@ function sessionBody(o) {
   tp += vars.length ? `<div class="list">${vars.map(v => { const on = p.variantId === v.id; const ws = (vw[v.id] || []).sort((a, b) => a - b);
     return `<button class="pick" data-act="pickVar" data-id="${v.id}"><span class="radio ${on ? 'on' : ''}"></span>${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span style="flex:1;min-width:0;font-size:16px;line-height:1.35">${esc(v.name)}</span>${ws.map(n => `<span class="badge ${on && n === wn ? '' : 'soft'}">S${n}</span>`).join('')}</button>`; }).join('')}</div>`
     : `<div class="pad small mu" style="padding-bottom:8px">Aucune vidéo</div>`;
+  if (EXO) {
   // Exercices
   const exs = techExercises(t.id);
   tp += `<div class="sec"><h3>${esc(L('exercices'))}</h3><span class="small mu">${exs.length}</span></div>`;
   tp += exs.length ? `<div class="list">${exs.map(e => { const on = (p.exIds || []).includes(e.id);
     return `<button class="pick" data-act="pickEx" data-id="${e.id}"><span class="check ${on ? 'on' : ''}">${on ? ic('check', 16) : ''}</span>${e.fileId ? thumbHtml(e.fileId) : ''}<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;line-height:1.35">${esc(e.name)}</span>${e.text ? `<span class="small mu" style="line-height:1.4">${esc(e.text)}</span>` : ''}</span></button>`; }).join('')}</div>`
     : `<div class="pad small mu" style="padding-bottom:8px">Aucun exercice relié</div>`;
+  }
   const fl = flowOf(catId);
   fl.forEach(b => { h += b.src === 'tech' ? `<div class="bh"><h2>${esc(b.name)}</h2></div>` + tp : blockHtml(p, b, fl); });
   if (mode === 'libre') h += `<div class="pad" style="padding-top:24px"><button class="btn full" data-act="libreSave">Enregistrer la séance</button></div>`;
@@ -1286,7 +1289,7 @@ function vLibreSaved(id) {
   const kv = (k, val, href) => `<${href ? `a href="${href}"` : 'div'} class="row"><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(k)}</span><span class="t1">${val}</span></span>${href ? `<span class="chev">${ic('chev', 20)}</span>` : ''}</${href ? 'a' : 'div'}>`;
   h += kv('Technique', t ? esc(t.name) : '—', t ? '#/tech/' + t.id : '');
   const fl = flowOf(s.catId);
-  fl.forEach(b => { if (b.src === 'tech') { h += kv('Vidéo', v ? esc(vLabel(v)) : '—'); h += kv(L('exercices'), exs.length ? esc(exs.map(e => e.name).join(' · ')) : '—'); }
+  fl.forEach(b => { if (b.src === 'tech') { h += kv('Vidéo', v ? esc(vLabel(v)) : '—'); if (EXO) h += kv(L('exercices'), exs.length ? esc(exs.map(e => e.name).join(' · ')) : '—'); }
     else { const n = blockIds(s, b, fl).map(id => itemLabel(get(blockColl(b.src), id))).filter(Boolean); h += kv(b.name, n.length ? esc(n.join(' · ')) : '—'); } });
   h += `</div>`;
   return `<main>${h}</main>${nav('historique')}`;
@@ -1294,7 +1297,7 @@ function vLibreSaved(id) {
 
 /* ---------- Banque ---------- */
 function bankTabs(tab) {
-  const T = [['techniques', L('techniques')], ['exercices', L('exercices')], ['echauffements', L('echauffements')], ['themes', L('themes')]];
+  const T = [['techniques', L('techniques')], ['exercices', L('exercices')], ['echauffements', L('echauffements')], ['themes', L('themes')]].filter(x => EXO || x[0] !== 'exercices');
   return `<div class="tabs">${T.map(([k, t]) => `<a class="tab ${tab === k ? 'on' : ''}" href="#/banque/${k}" data-lp="label:${k}">${esc(t)}</a>`).join('')}</div>`;
 }
 // Les dernières vidéos classées, la plus récente en premier (avant l'horodatage : ordre de création).
@@ -1325,6 +1328,7 @@ function swRow(kind, id, inner, opt = {}) {
   return `<div class="swrap" data-sitem="${id}"><div class="del">Supprimer</div><${tag} class="row" data-lp="${kind}:${id}" data-sw="${kind}:${id}">${inner}${chev}${opt.sort ? `<span class="handle" data-drag="1" aria-hidden="true">${ic('drag', 20)}</span>` : ''}</${close}></div>`;
 }
 function vBank(tab, path) {
+  if (tab === 'exercices' && !EXO) tab = 'techniques';
   let h = tab === 'aclasser' ? bankTop() + crumbsHtml([[L('techniques'), '#/banque/techniques'], [L('aclasser') + (S.inbox.length ? ` · ${S.inbox.length}` : ''), '']]) : `<div class="top">${mainBar(L('banque'), bankTabs(tab))}</div>`;
   let fab = '';
   if (tab === 'techniques') {
@@ -1400,7 +1404,7 @@ function vBank(tab, path) {
         return swRow('tech', t.id, nv ? `${f ? thumbHtml(f) : `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(t.name)}</span><span class="t2">${nv + ' vidéo' + (nv > 1 ? 's' : '')}</span></span>` : `<span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(t.name)}</span><span class="t2">Vide</span></span>`, { href: '#/tech/' + t.id }); }).join('')}${emptyNames.map(nm => `<button class="row" data-act="famOpen" data-d="${d.id}" data-y="${y.id}" data-i="${i.id}" data-n="${esc(nm)}"><span class="thumb" style="opacity:.5">${ic('folder', 18)}</span><span class="tt"><span class="t1" style="color:var(--mu)">${esc(nm)}</span><span class="t2">Vide</span></span></button>`).join('')}</div>` : `<div class="empty">Aucune technique</div>`;
       fab = `<button class="fab" data-act="addTech" data-d="${d.id}" data-i="${i.id}" data-y="${y.id}">${ic('plus')}Technique</button>`;
     }
-  } else if (tab === 'exercices') {
+  } else if (tab === 'exercices' && EXO) {
     h += groupedList(D.exercises, 'ex', e => `${e.fileId ? thumbHtml(e.fileId) : `<span class="ico">${ic('target', 20)}</span>`}<span class="tt"><span class="t1">${esc(e.name)}</span><span class="t2">${esc((e.techIds || []).map(id => (get('techniques', id) || {}).name).filter(Boolean).join(' · ') || e.text || '')}</span></span>`);
     fab = `<button class="fab" data-act="addEx">${ic('plus')}Exercice</button>`;
   } else if (tab === 'echauffements') {
@@ -1493,9 +1497,11 @@ function vFamily(dId, yId, name) {
   const links = ts.flatMap(t => techLinks(t.id)).filter(x => !ts.includes(x.t));
   h += `<div class="sec"><h3>Techniques liées</h3>${main ? `<button class="lk" data-act="addLink" data-id="${main.id}">Ajouter</button>` : ''}</div>`;
   h += links.length ? `<div class="list">${links.map(x => swRow('link', x.l.id, `<span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(x.label)}</span><span class="t1">${esc(x.t.name)}</span></span><span class="chev">${ic('chev', 20)}</span>`, { href: '#/tech/' + x.t.id })).join('')}</div>` : `<div class="pad mu small" style="padding:4px 20px 8px">Aucune technique liée</div>`;
+  if (EXO) {
   const exs = [...new Set(ts.flatMap(t => techExercises(t.id)))];
   h += `<div class="sec"><h3>${esc(L('exercices'))}</h3>${main ? `<button class="lk" data-act="addEx" data-tech="${main.id}">Ajouter</button>` : ''}</div>`;
   h += exs.length ? `<div class="list">${exs.map(e => swRow('ex', e.id, `${e.fileId ? thumbHtml(e.fileId) : `<span class="ico">${ic('target', 20)}</span>`}<span class="tt"><span class="t1">${esc(e.name)}</span>${e.text ? `<span class="t2">${esc(e.text)}</span>` : ''}</span>`, { act: 'edit-ex' })).join('')}</div>` : `<div class="pad mu small" style="padding:4px 20px 8px">Aucun exercice</div>`;
+  }
   const elsewhere = D.techniques.filter(t => norm(t.name) === norm(nm) && !ts.includes(t) && hasVids(t));
   if (elsewhere.length) h += `<div class="sec"><h3>Ailleurs</h3></div><div class="list">${elsewhere.map(t => `<a class="row" href="#/tech/${t.id}"><span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(techPath(t))}</span></span><span class="chev">${ic('chev', 20)}</span></a>`).join('')}</div>`;
   return h + '<div style="height:24px"></div>';
@@ -1572,9 +1578,11 @@ function vTech(id) {
   h += links.length ? `<div class="list">${links.map(x => swRow('link', x.l.id, `<span class="ico">${ic('link', 20)}</span><span class="tt"><span class="t2" style="-webkit-line-clamp:1">${esc(x.label)}</span><span class="t1">${esc(x.t.name)}</span></span><span class="chev">${ic('chev', 20)}</span>`, { href: '#/tech/' + x.t.id })).join('')}</div>` : `<div class="pad small mu">Aucune technique liée</div>`;
   const fam = family(t);
   if (fam.length) h += `<div class="sec"><h3>Famille ${esc(t.name)}</h3><span class="small mu">${fam.length}</span></div><div class="list">${fam.map(f => `<a class="row" href="#/tech/${f.id}"><span class="ico">${ic('folder', 20)}</span><span class="tt"><span class="t1">${esc(techPath(f))}</span><span class="t2">${techVariants(f.id).length} vidéo(s)</span></span><span class="chev">${ic('chev', 20)}</span></a>`).join('')}</div>`;
+  if (EXO) {
   const exs = techExercises(t.id);
   h += `<div class="sec"><h3>${esc(L('exercices'))}</h3><button class="lk" data-act="addEx" data-tech="${t.id}">Ajouter</button></div>`;
   h += exs.length ? `<div class="list">${exs.map(e => swRow('ex', e.id, `${e.fileId ? thumbHtml(e.fileId) : `<span class="ico">${ic('target', 20)}</span>`}<span class="tt"><span class="t1">${esc(e.name)}</span>${e.text ? `<span class="t2">${esc(e.text)}</span>` : ''}</span>`, { act: 'edit-ex' })).join('')}</div>` : `<div class="pad small mu">Aucun exercice</div>`;
+  }
   h += `<div style="height:24px"></div>`;
   return `<main>${h}</main>${nav('banque')}`;
 }
@@ -1831,7 +1839,7 @@ function searchResults(n) {
   const V = D.variants.filter(v => m(v.name) || m(v.notes)).slice(0, 40);
   h += sec('Vidéos', V.map(v => { const t = get('techniques', v.techId); return `<a class="row" href="#/tech/${v.techId}">${thumbHtml(v.fileId) || `<span class="thumb">${ic('video', 18)}</span>`}<span class="tt"><span class="t1">${esc(v.name)}</span><span class="t2">${esc(t ? t.name : '')}</span></span></a>`; }));
   const E = D.exercises.filter(e => m(e.name) || m(e.text)).slice(0, 40);
-  h += sec(esc(L('exercices')), E.map(e => `<button class="row" data-act="edit-ex" data-id="${e.id}"><span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(e.name)}</span>${e.text ? `<span class="t2">${esc(e.text)}</span>` : ''}</span></button>`));
+  if (EXO) h += sec(esc(L('exercices')), E.map(e => `<button class="row" data-act="edit-ex" data-id="${e.id}"><span class="ico">${ic('target', 20)}</span><span class="tt"><span class="t1">${esc(e.name)}</span>${e.text ? `<span class="t2">${esc(e.text)}</span>` : ''}</span></button>`));
   const W = D.warmups.filter(e => m(e.name) || m(e.text)).slice(0, 40);
   h += sec(esc(L('echauffements')), W.map(e => `<button class="row" data-act="edit-warm" data-id="${e.id}"><span class="ico">${ic('flame', 20)}</span><span class="tt"><span class="t1">${esc(e.name || e.text)}</span></span></button>`));
   const Th = D.themes.filter(e => m(e.name) || m(e.text)).slice(0, 40);
@@ -1990,7 +1998,7 @@ function textItemForm(kind, e, F, init) {
   const v = F.v;
   const linkField = kind === 'warm'
     ? `<div class="field"><label>Techniques reliées (facultatif)</label><div class="chips">${techChips(v.techIds)}</div><button class="btn ghost" data-act="fTechs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`
-    : `<div class="field"><label>Exercices reliés (facultatif)</label><div class="chips">${exChips(v.exIds)}</div><button class="btn ghost" data-act="fExs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`;
+    : !EXO ? '' : `<div class="field"><label>Exercices reliés (facultatif)</label><div class="chips">${exChips(v.exIds)}</div><button class="btn ghost" data-act="fExs" style="align-self:flex-start;height:40px">${ic('link', 18)}Modifier</button></div>`;
   openSheet({ title: F.isNew ? (kind === 'warm' ? 'Nouvel ' : 'Nouveau ') + lab.toLowerCase() : lab, form: F, rebuild: () => textItemForm(kind, null, F),
     body: `<div class="field"><label for="fName">Titre</label><input id="fName" value="${esc(v.name)}" ${F.isNew && !v.name ? 'autofocus' : ''}></div>
     <div class="field"><label for="fText">Contenu</label><textarea id="fText" rows="5">${esc(v.text)}</textarea></div>
@@ -2079,7 +2087,8 @@ function classifyForm(fileId, st) {
     if (!st.t) st.t = techs.length ? techs[0].id : kn.size ? 'new' : 'direct';
     st.seen = 1; if (st.t !== 'new') st.newT = '';
     const opts = techs.map(t => ({ v: t.id, n: t.name })).concat([...kn.values()].map(nm => ({ v: 'k:' + nm, n: nm }))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
-    let h = `<div class="field" style="padding-top:0"><div class="seg"><button class="${st.kind === 'variant' ? 'on' : ''}" data-act="cfKind" data-v="variant">Technique</button><button class="${st.kind === 'ex' ? 'on' : ''}" data-act="cfKind" data-v="ex">Exercice</button></div></div>`;
+    if (!EXO) st.kind = 'variant';
+    let h = EXO ? `<div class="field" style="padding-top:0"><div class="seg"><button class="${st.kind === 'variant' ? 'on' : ''}" data-act="cfKind" data-v="variant">Technique</button><button class="${st.kind === 'ex' ? 'on' : ''}" data-act="cfKind" data-v="ex">Exercice</button></div></div>` : '';
     if (st.kind === 'variant') {
       h += `<div class="field"><label for="cfV">Titre (facultatif)</label><input id="cfV" data-cfi="vName" value="${esc(st.vName)}"></div>
       <div class="field"><label for="cfD">Domaine</label><select id="cfD" data-cf="d">${D.domains.slice().sort(byOrder).map(d => `<option value="${d.id}" ${st.d === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
