@@ -218,7 +218,7 @@ main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
 <div class="toast" id="toast"><span id="toastTx"></span><button id="toastBtn" class="hidden"></button></div>
 <script>
 'use strict';
-const APP_V = '2026-12-17.2';
+const APP_V = '2026-12-17.3';
 
 /* ================= Icônes ================= */
 const P = {
@@ -1090,8 +1090,8 @@ function proposeTheme(catId, exIds, exclude) {
 function cycleWeek(catId, wk) { const c = D.cycles[catId]; if (!c) return 0; return weeksBetween(c.start, wk || weekKey()) + 1; }
 function plan(catId, wk) {
   wk = wk || weekKey(); const k = catId + '|' + wk; let p = D.plans[k]; const c = D.cycles[catId];
-  if (!p && c && wk === weekKey()) {
-    p = { techId: c.techId, variantId: null, exIds: [], warmupId: null, themeId: null, blocks: {} };
+  if (!p && wk === weekKey() && catOf(catId)) {
+    p = { techId: c ? c.techId : null, variantId: null, exIds: [], warmupId: null, themeId: null, blocks: {} };
     initBlocks(p, catId);
     D.plans[k] = p; LS.set('data', D);
   }
@@ -1119,7 +1119,10 @@ function queueDel(catId, tid) { const before = queueOf(catId); queueRemove(catId
 function startCycle(catId, techId) {
   const wk = weekKey(); D.cycles[catId] = { techId, start: wk };
   D.cycleLog.push({ catId, techId, start: wk });
-  const k = catId + '|' + wk; delete D.plans[k]; plan(catId, wk); save();
+  const k = catId + '|' + wk; const old = D.plans[k]; delete D.plans[k]; const np = plan(catId, wk);
+  // L'échauffement et le thème déjà choisis cette semaine restent quand on change de technique.
+  if (old && np) { np.blocks = old.blocks || np.blocks; np.warmupId = old.warmupId; np.themeId = old.themeId; }
+  save();
 }
 
 /* ================= Rendu ================= */
@@ -1223,6 +1226,11 @@ function sessionBody(o) {
   if (!t) {
     h += `<div class="pad" style="padding-top:8px"><div class="small mu">${esc(c ? c.name : '')}</div><h1 class="h1" style="margin:4px 0 0">Aucune technique</h1></div>
       <div class="empty">${D.techniques.length ? '' : 'Ta banque est vide pour l’instant.'}<button class="btn" data-act="${mode === 'semaine' ? 'newTech' : 'libreGen'}" data-cat="${catId || ''}">${mode === 'semaine' ? 'Choisir une technique' : 'Générer une séance'}</button></div>`;
+    if (mode === 'semaine' && p) {
+      h = heroHtml(null, '#/semaine', 'sessMenu') + `<div class="pad" style="padding-top:8px"><div class="small mu">${esc(c ? c.name : '')}</div><h1 class="h1" style="margin:4px 0 0">Aucune technique</h1></div>`;
+      const fl = flowOf(catId);
+      fl.forEach(b => { h += b.src === 'tech' ? `<div class="bh"><h2>${esc(b.name)}</h2></div><div class="pad" style="padding-top:8px;padding-bottom:8px"><button class="btn" data-act="newTech" data-cat="${catId}">${ic('plus', 20)}Choisir une technique</button></div>` : blockHtml(p, b, fl); });
+    }
     if (mode === 'semaine') h += queueHtml(catId) + `<div style="height:24px"></div>`;
     return h;
   }
