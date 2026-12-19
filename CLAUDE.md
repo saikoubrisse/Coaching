@@ -4,6 +4,7 @@ Appli web (PWA) de Saïkou, coach de MMA, pour préparer ses cours : banque de t
 
 ## Comment travailler avec Saïkou
 
+- **Mauvaise appli, mauvaise discussion** : chaque appli a sa propre discussion. S'il demande une modif qui concerne une autre de ses applis (ex. le ding du Timer, qui est dans Prépa Physique, demandé dans la discussion Coaching), ne rien modifier : le prévenir qu'il s'est sans doute trompé de discussion, nommer l'appli concernée, et le laisser aller en parler là-bas. Vaut pour toutes ses applis.
 - **Publier sans qu'il ait à le demander.** Il parle normalement, sans jamais parler de branches ni de GitHub. Une modif terminée et testée va directement sur `main` (en ligne tout de suite). Seule exception : un changement qui bouleverse beaucoup de choses (refonte d'un écran, suppression de données) : poser d'abord une question courte.
 - **Apprendre ses règles tout seul.** Quand il donne une préférence qui vaut pour la suite (« toujours », « jamais », ou une correction répétée), l'ajouter aussitôt ici, dans la bonne section, et le mentionner en une ligne. Il ne doit jamais répéter une règle.
 - Débutant en code (5/10, quasi jamais de Terminal). Toujours en français, simple, franc, direct, sans jargon. Ne jamais dire qu'une chose marche sans l'avoir testée ; dire ce qui n'a pas été vérifié.
